@@ -5,14 +5,14 @@
 [![Python](https://img.shields.io/badge/Python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![uv](https://img.shields.io/badge/package%20manager-uv-DE5FE9)](https://docs.astral.sh/uv/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Status](https://img.shields.io/badge/Status-Pre--Alpha%20(Fase%200)-orange)](#estado-del-proyecto)
+[![Status](https://img.shields.io/badge/Status-v0.1.0-brightgreen)](#estado-del-proyecto)
 
 ---
 
 ## Estado del proyecto
 
-> **Fase 0 — Bootstrap & Documentación completada.**
-> El repositorio, la configuración de empaquetado (`pyproject.toml`, `.gitignore`) y la documentación técnica de arquitectura, seguridad y roadmap ya están definidos. La implementación del código en `src/quill/` y la suite de pruebas en `tests/` están **planificadas para las Fases 1–4** (ver [ROADMAP.md](docs/ROADMAP.md) y [TASK.md](docs/TASK.md)).
+> **v0.1.0 — Fases 0–4 completadas.**
+> `quill` está implementado, verificado (`ruff`, `mypy --strict`, `138` pruebas `pytest` en verde) e instalado globalmente en el `PATH` con los ejecutables `quill` y `git-quill` (ver [ROADMAP.md](docs/ROADMAP.md) y [TASK.md](docs/TASK.md)).
 
 ---
 
@@ -56,6 +56,8 @@ Como Git descubre automáticamente cualquier ejecutable llamado `git-<subcomando
 ```bash
 quill --check
 git quill --check
+quill --help
+git-quill --help   # Nota: Git intercepta `git quill --help` buscando página man/html local.
 ```
 
 ---
@@ -79,8 +81,6 @@ Consulta la justificación técnica completa y comparativas en [docs/STACK_TECH.
 ---
 
 ## Instalación global en `PATH`
-
-> **Nota:** la instalación ejecutable del CLI estará operativa al completar las **Fases 1–4** (ver [docs/ROADMAP.md](docs/ROADMAP.md)).
 
 ### Prerrequisitos
 
@@ -252,7 +252,7 @@ Si la respuesta no cumple la regla, se ejecutan hasta **2 reintentos automático
 
 ## Arquitectura y árbol del proyecto
 
-El diseño sigue arquitectura por capas (`domain` → `core` → `adapters` → `cli`). A continuación se distingue claramente qué existe ya en **Fase 0** y qué está **planificado para las Fases 1–4**:
+El diseño sigue arquitectura por capas (`domain` → `core` → `adapters` → `cli`). Árbol real implementado en `v0.1.0`:
 
 ```text
 quill/
@@ -267,7 +267,7 @@ quill/
 │   ├── SECURITY.md                 #   Reglas SEC-001–SEC-012 + SEC-FILE y threat model
 │   ├── DECISIONS.md                #   ADRs (Architecture Decision Records)
 │   └── TASK.md                     #   Checklist granular sincronizado con ROADMAP.md
-├── src/quill/                      # [Planificado: Fases 1–3]
+├── src/quill/                      # [Implementado: Fases 1–3]
 │   ├── __init__.py                 #   [Fase 1] Metadatos y versión del paquete
 │   ├── domain/                     #   [Fase 1] Tipos puros y jerarquía de errores
 │   │   ├── __init__.py
@@ -291,7 +291,7 @@ quill/
 │       ├── __init__.py
 │       ├── app.py                  #     Aplicación Typer (entrypoints quill y git-quill)
 │       └── ui.py                   #     Componentes Rich y prompts Questionary
-└── tests/                          # [Planificado: Fases 1–4]
+└── tests/                          # [Implementado: Fases 1–4]
     ├── conftest.py                 #   Fixtures compartidas y repos Git temporales
     ├── unit/
     │   ├── test_config.py          #   [Fase 1] Precedencia y validación de configuración

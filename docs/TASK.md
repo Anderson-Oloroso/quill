@@ -62,12 +62,12 @@ Checklist granular de implementación sincronizado 1:1 con [ROADMAP.md](ROADMAP.
 
 ---
 
-## Fase 4 — Pruebas, Calidad & Empaquetado Global *(Planificada)*
+## Fase 4 — Pruebas, Calidad & Empaquetado Global *(Completada)*
 
-- [ ] **T4.1** Revisar y cubrir casos límite (repo sin cambios, archivos binarios, diffs `>8,000` chars, rutas con espacios/Unicode, HEAD desacoplado, `gh` ausente y terminal no-TTY).
-- [ ] **T4.2** Ejecutar `uv run ruff check .` y corregir cualquier observación hasta obtener `0` errores.
-- [ ] **T4.3** Ejecutar `uv run mypy src/` en modo `strict = true` hasta obtener `0` errores.
-- [ ] **T4.4** Ejecutar `uv run pytest` completo con `0` fallos.
-- [ ] **T4.5** Instalar globalmente en `PATH` con `uv tool install --editable .` (y verificar `uv tool install .`).
-- [ ] **T4.6** Verificar globalmente `quill --help`, `git quill --help` y `quill --check` desde un directorio externo al repositorio.
-- [ ] **T4.7** Actualizar `README.md` y este `TASK.md` para marcar la liberación de `v0.1.0`.
+- [x] **T4.1** Revisar y cubrir casos límite (repo sin cambios, archivos binarios, diffs `>8,000` chars, rutas con espacios/Unicode, HEAD desacoplado, `gh` ausente y terminal no-TTY).
+- [x] **T4.2** Ejecutar `uv run ruff check .` y corregir cualquier observación hasta obtener `0` errores.
+- [x] **T4.3** Ejecutar `uv run mypy src/` en modo `strict = true` hasta obtener `0` errores.
+- [x] **T4.4** Ejecutar `uv run pytest` completo con `0` fallos.
+- [x] **T4.5** Instalar globalmente en `PATH` con `uv tool install --editable .` (verificados ejecutables `quill` y `git-quill`).
+- [x] **T4.6** Verificar globalmente `quill --help`, `git-quill --help`, `git quill --version` y `quill --check` / `git quill --check` desde directorio externo (`git quill --help` es interceptado por Git buscando `git-quill.html`).
+- [x] **T4.7** Actualizar `README.md` y este `TASK.md` para marcar la liberación de `v0.1.0`.

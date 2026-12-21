@@ -12,7 +12,7 @@ Plan incremental de desarrollo para **quill** (`quill` / `git quill`), alineado 
 | **Fase 1** | Dominio & Core | Completada | Entidades, errores, configuración, escáner `SEC-*`, validador y planificador |
 | **Fase 2** | Adaptadores Externos | Completada | `git_client` (`shell=False`), `openrouter` (`httpx`), `clipboard` y tests con fakes |
 | **Fase 3** | CLI & UX | Completada | Interfaz Typer/Rich/Questionary, todos los flags y pruebas de integración |
-| **Fase 4** | Pruebas, Calidad & Empaquetado Global | Planificada | Casos límite, `ruff`, `mypy`, `pytest`, instalación global y smoke test en `PATH` |
+| **Fase 4** | Pruebas, Calidad & Empaquetado Global | Completada | Casos límite, `ruff`, `mypy`, `pytest`, instalación global y smoke test en `PATH` |
 
 ---
 
@@ -156,7 +156,7 @@ Construir la experiencia de usuario completa en terminal con **Typer**, **Rich**
 
 ## Fase 4 — Pruebas, Calidad & Empaquetado Global
 
-**Estado:** Planificada.
+**Estado:** Completada (`v0.1.0` instalada globalmente en `PATH`; `ruff`, `mypy --strict` y `138` tests en verde).
 
 ### Objetivo
 Endurecer casos límite, alcanzar verificación limpia en calidad estática/tipos/pruebas y validar el uso real global en `PATH`.
