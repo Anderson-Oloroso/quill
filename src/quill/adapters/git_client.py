@@ -431,6 +431,19 @@ class GitClient:
             )
         return raw
 
+    def get_head_diff(self) -> str:
+        """Read the diff introduced by ``HEAD`` without altering working files (for ``--amend``)."""
+        args = ["--no-pager", "show", "--no-ext-diff", "--no-textconv", "--format=", "HEAD"]
+        result = self._run_git(args, emit=False)
+        raw = result.stdout
+        if len(raw.encode("utf-8", errors="replace")) > MAX_DIFF_BYTES:
+            raise GitError(
+                f"HEAD commit diff exceeds defensive {MAX_DIFF_BYTES} bytes memory limit.",
+                command=("git", *args),
+                hint="Use 'git commit --amend' manually for oversized commits.",
+            )
+        return raw
+
     def get_recent_commits(
         self,
         limit: int = 10,
