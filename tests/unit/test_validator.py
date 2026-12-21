@@ -144,6 +144,12 @@ def test_planner_check_takes_precedence_over_auto() -> None:
     [
         {"open_pr": True},
         {"base": "develop"},
+        {"template": "feature.md"},
+        {"pr": True, "draft": True},
+        {"pr": True, "labels": ("feat",)},
+        {"pr": True, "reviewers": ("alice",)},
+        {"pr": True, "open_pr": True, "labels": ("-bad",)},
+        {"pr": True, "open_pr": True, "reviewers": ("-bad",)},
         {"undo": True, "amend": True},
         {"undo": True, "pr": True},
         {"amend": True, "atomic": True},
@@ -154,6 +160,22 @@ def test_planner_rejects_incompatible_flags(kwargs: dict[str, object]) -> None:
     with pytest.raises(QuillError) as exc_info:
         resolve_execution_plan(**kwargs)  # type: ignore[arg-type]
     assert exc_info.value.exit_code is ExitCode.USAGE_ERROR
+
+
+def test_planner_accepts_full_pr_options() -> None:
+    plan = resolve_execution_plan(
+        pr=True,
+        open_pr=True,
+        base="develop",
+        template="feature.md",
+        draft=True,
+        labels=("feat", "feat", "cli"),
+        reviewers=("octocat",),
+    )
+    assert plan.template == "feature.md"
+    assert plan.draft is True
+    assert plan.labels == ("feat", "cli")
+    assert plan.reviewers == ("octocat",)
 
 
 def test_mixed_contexts_atomic_grouping_and_branch_suggestion(

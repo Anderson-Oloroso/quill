@@ -14,6 +14,7 @@ import pytest
 from rich.console import Console
 from typer.testing import CliRunner
 
+from quill import __version__
 from quill.adapters.git_client import CommandResult, _subprocess_runner
 from quill.cli.app import RuntimeDeps, app, configure_runtime_deps, normalize_cli_args
 from quill.cli.ui import QuillUI
@@ -93,7 +94,7 @@ def test_help_and_version() -> None:
 
     ver_res = runner.invoke(app, ["--version"])
     assert ver_res.exit_code == 0
-    assert "quill 0.1.0" in strip_terminal_escapes(ver_res.output)
+    assert f"quill {__version__}" in strip_terminal_escapes(ver_res.output)
 
 
 def test_check_takes_precedence_over_auto_and_shows_dry_run_commands(tmp_path: Path) -> None:
@@ -533,3 +534,184 @@ def test_edge_pr_open_when_gh_missing_copies_and_exits_1(tmp_path: Path) -> None
     assert result.exit_code == int(ExitCode.RUNTIME_ERROR)
     assert copied and "## Summary" in copied[0]
     assert "gh" in err_buf.getvalue().lower()
+
+
+def test_pr_uses_repo_template_offline_and_llm_and_links_issue(tmp_path: Path) -> None:
+    repo, _bare = _init_repo(tmp_path)
+    gh_dir = repo / ".github"
+    gh_dir.mkdir()
+    (gh_dir / "pull_request_template.md").write_text(
+        "## Overview\n\n## Type of change\n- [ ] New feature\n- [ ] Bug fix\n\n## Issues\n",
+        encoding="utf-8",
+    )
+    _raw_git(repo, "checkout", "-b", "feat/issue-42-template")
+    (repo / "tpl_demo.py").write_text("x = 42\n", encoding="utf-8")
+    _raw_git(repo, "add", ".")
+    _raw_git(repo, "commit", "-m", "feat: add template demo (#42)")
+
+    # Offline fallback follows the template and marks checkbox + Closes #42.
+    copied_offline: list[str] = []
+    ui, out_buf, _err_buf = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(
+            cwd=repo,
+            home_dir=tmp_path / "home",
+            env={},
+            ui=ui,
+            copy_fn=copied_offline.append,
+        )
+    )
+    res_offline = runner.invoke(app, ["--pr", "--base", "main"])
+    assert res_offline.exit_code == 0
+    assert ".github/pull_request_template.md" in out_buf.getvalue()
+    assert copied_offline
+    assert "## Overview" in copied_offline[0]
+    assert "- [x] New feature" in copied_offline[0]
+    assert "- Closes #42" in copied_offline[0]
+
+    # LLM mode passes template and returns adapted body.
+    copied_llm: list[str] = []
+    ui2, _out2, _err2 = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(
+            cwd=repo,
+            home_dir=tmp_path / "home",
+            env={"OPENROUTER_API_KEY": _fake_api_key()},
+            http_transport=_ok_llm(
+                json.dumps(
+                    {
+                        "title": "feat: add template demo",
+                        "body": "## Overview\nAI summary.\n\n## Issues\n- Closes #42\n",
+                    }
+                )
+            ),
+            ui=ui2,
+            copy_fn=copied_llm.append,
+        )
+    )
+    res_llm = runner.invoke(app, ["--pr", "--base", "main"])
+    assert res_llm.exit_code == 0
+    assert "AI summary." in copied_llm[0]
+
+
+def test_pr_open_auto_pushes_unpushed_branch_and_passes_gh_flags(tmp_path: Path) -> None:
+    repo, bare = _init_repo(tmp_path)
+    multi = repo / ".github" / "PULL_REQUEST_TEMPLATE"
+    multi.mkdir(parents=True)
+    (multi / "feature.md").write_text("## Feature Summary\n", encoding="utf-8")
+
+    _raw_git(repo, "checkout", "-b", "feat/auto-push-pr")
+    (repo / "new_mod.py").write_text("ok = 1\n", encoding="utf-8")
+    _raw_git(repo, "add", ".")
+    _raw_git(repo, "commit", "-m", "feat: add new module")
+
+    captured_gh: dict[str, object] = {}
+
+    def hybrid_runner(
+        argv: Sequence[str],
+        *,
+        cwd: Path,
+        stdin: str | None = None,
+        env: Mapping[str, str] | None = None,
+        timeout: float = 20.0,
+    ) -> CommandResult:
+        if argv[0] == "gh":
+            captured_gh["argv"] = tuple(argv)
+            captured_gh["stdin"] = stdin
+            return CommandResult(
+                argv=tuple(argv),
+                returncode=0,
+                stdout="https://github.com/Anderson-Oloroso/quill/pull/101\n",
+                stderr="",
+            )
+        return _subprocess_runner(argv, cwd=cwd, stdin=stdin, env=env, timeout=timeout)
+
+    ui, _out_buf, _err_buf = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(
+            cwd=repo,
+            home_dir=tmp_path / "home",
+            env={},
+            git_runner=hybrid_runner,
+            ui=ui,
+            copy_fn=lambda _t: None,
+        )
+    )
+    res = runner.invoke(
+        app,
+        [
+            "--pr",
+            "--open",
+            "--auto",
+            "--base",
+            "main",
+            "--template",
+            "feature.md",
+            "--draft",
+            "--label",
+            "feat",
+            "--reviewer",
+            "octocat",
+        ],
+    )
+    assert res.exit_code == 0
+    assert "feat/auto-push-pr" in _raw_git(bare, "branch")
+    gh_argv = tuple(captured_gh["argv"])  # type: ignore[arg-type]
+    assert "--draft" in gh_argv
+    assert "--label" in gh_argv and "feat" in gh_argv
+    assert "--reviewer" in gh_argv and "octocat" in gh_argv
+    assert "## Feature Summary" in str(captured_gh["stdin"])
+
+
+class _InteractivePRStubUI(QuillUI):
+    def __init__(self, actions: list[str], *, edit_body: str = "") -> None:
+        super().__init__(
+            console=Console(file=StringIO(), force_terminal=False, no_color=True, width=200),
+            err_console=Console(file=StringIO(), force_terminal=False, no_color=True, width=200),
+        )
+        self._actions = iter(actions)
+        self._edit_body = edit_body
+
+    @property
+    def is_interactive(self) -> bool:
+        return True
+
+    def prompt_pr_action(self) -> str:
+        return next(self._actions)
+
+    def prompt_edit_pr_body(self, initial: str) -> str:
+        return self._edit_body or initial
+
+
+def test_pr_interactive_review_edit_accept_and_cancel(tmp_path: Path) -> None:
+    repo, _bare = _init_repo(tmp_path)
+    _raw_git(repo, "checkout", "-b", "feat/pr-review")
+    (repo / "r.py").write_text("r = 1\n", encoding="utf-8")
+    _raw_git(repo, "add", "r.py")
+    _raw_git(repo, "commit", "-m", "feat: add r")
+
+    copied: list[str] = []
+    configure_runtime_deps(
+        RuntimeDeps(
+            cwd=repo,
+            home_dir=tmp_path / "home",
+            env={},
+            ui=_InteractivePRStubUI(["edit", "accept"], edit_body="## Custom\nEdited body"),
+            copy_fn=copied.append,
+        )
+    )
+    res_ok = runner.invoke(app, ["--pr", "--base", "main"])
+    assert res_ok.exit_code == 0
+    assert copied == ["## Custom\nEdited body\n"]
+
+    configure_runtime_deps(
+        RuntimeDeps(
+            cwd=repo,
+            home_dir=tmp_path / "home",
+            env={},
+            ui=_InteractivePRStubUI(["cancel"]),
+            copy_fn=lambda _t: None,
+        )
+    )
+    res_cancel = runner.invoke(app, ["--pr", "--base", "main"])
+    assert res_cancel.exit_code == int(ExitCode.CANCELLED)

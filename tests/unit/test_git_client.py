@@ -245,3 +245,93 @@ def test_git_client_detached_head(tmp_path: Path) -> None:
     branch, detached = client.get_current_branch()
     assert branch is None
     assert detached is True
+
+
+def test_git_client_get_pr_files_uses_merge_base(tmp_path: Path) -> None:
+    repo, _bare = _init_repo_with_remote(tmp_path)
+    _run_raw_git(repo, "checkout", "-b", "feat/pr-scope")
+    (repo / "branch_only.py").write_text("x = 1\n", encoding="utf-8")
+    _run_raw_git(repo, "add", "branch_only.py")
+    _run_raw_git(repo, "commit", "-m", "feat: add branch_only")
+
+    # Advance main so ..HEAD vs ...HEAD differ.
+    _run_raw_git(repo, "checkout", "main")
+    (repo / "main_only.py").write_text("y = 2\n", encoding="utf-8")
+    _run_raw_git(repo, "add", "main_only.py")
+    _run_raw_git(repo, "commit", "-m", "chore: advance main")
+
+    _run_raw_git(repo, "checkout", "feat/pr-scope")
+    # Also create an untracked working tree file that must NOT appear in PR files.
+    (repo / "dirty_local.tmp").write_text("local\n", encoding="utf-8")
+
+    client = GitClient(repo)
+    pr_files = client.get_pr_files("main")
+    assert [item.path for item in pr_files] == ["branch_only.py"]
+    assert "branch_only.py" in client.get_pr_diff_stat("main")
+    assert "main_only.py" not in client.get_pr_diff_stat("main")
+
+
+def test_git_client_create_pr_supports_draft_labels_reviewers_and_rejects_dash(
+    tmp_path: Path,
+) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_runner(
+        argv: Sequence[str],
+        *,
+        cwd: Path,
+        stdin: str | None = None,
+        env: Mapping[str, str] | None = None,
+        timeout: float = 20.0,
+    ) -> CommandResult:
+        if argv[0] == "gh":
+            captured["argv"] = tuple(argv)
+            captured["stdin"] = stdin
+            return CommandResult(
+                argv=tuple(argv),
+                returncode=0,
+                stdout="https://github.com/Anderson-Oloroso/quill/pull/9\n",
+                stderr="",
+            )
+        return CommandResult(argv=tuple(argv), returncode=0, stdout="", stderr="")
+
+    client = GitClient(tmp_path, runner=fake_runner)
+    url = client.create_pr(
+        base_branch="main",
+        head_branch="feat/pr-opts",
+        title="feat: add pr flags",
+        body="## Summary\n\nBody",
+        draft=True,
+        labels=("feat", "cli"),
+        reviewers=("octocat",),
+    )
+    assert url.endswith("/pull/9")
+    assert captured["argv"] == (
+        "gh",
+        "pr",
+        "create",
+        "--base",
+        "main",
+        "--head",
+        "feat/pr-opts",
+        "--title",
+        "feat: add pr flags",
+        "--body-file",
+        "-",
+        "--draft",
+        "--label",
+        "feat",
+        "--label",
+        "cli",
+        "--reviewer",
+        "octocat",
+    )
+
+    with pytest.raises(GitError, match="Invalid PR label"):
+        client.create_pr(
+            base_branch="main",
+            head_branch="feat/x",
+            title="feat: bad",
+            body="body",
+            labels=("--exec",),
+        )

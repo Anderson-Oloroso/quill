@@ -9,6 +9,7 @@ import pytest
 
 from quill.adapters.clipboard import copy_to_clipboard
 from quill.adapters.openrouter import MAX_RESPONSE_BYTES, OpenRouterClient
+from quill.core.pr_template import PRTemplate
 from quill.domain.errors import LLMError
 from quill.domain.models import AppConfig, ProposalSource
 
@@ -200,3 +201,44 @@ def test_clipboard_sanitizes_ansi_and_degrades_gracefully() -> None:
         raise RuntimeError("No clipboard backend")
 
     assert copy_to_clipboard("text", copy_fn=failing_copy) is False
+
+
+def test_generate_pr_description_adapts_to_template_and_issues() -> None:
+    captured_payload: dict[str, object] = {}
+    tpl = PRTemplate(
+        path=".github/pull_request_template.md",
+        name="pull_request_template.md",
+        content="## What\n\n## Issues\n",
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_payload["body"] = json.loads(request.content.decode("utf-8"))
+        return _ok_response(
+            json.dumps(
+                {
+                    "title": "feat(pr): adapt to template",
+                    "body": "## What\nAdded template support.\n\n## Issues\n- Closes #42\n",
+                }
+            )
+        )
+
+    client = OpenRouterClient(_config_with_key(), transport=httpx.MockTransport(handler))
+    try:
+        pr = client.generate_pr_description(
+            base_branch="main",
+            head_branch="feat/issue-42",
+            commits=("feat: add template",),
+            diff_stat="1 file changed",
+            sanitized_diff="+def load(): pass",
+            template=tpl,
+            issue_numbers=(42,),
+        )
+    finally:
+        client.close()
+
+    assert pr.template_path == ".github/pull_request_template.md"
+    assert "## What" in pr.to_markdown()
+    assert "Closes #42" in pr.to_markdown()
+    req_json = str(captured_payload["body"])
+    assert "pr_template_" in req_json
+    assert "#42" in req_json
