@@ -5,13 +5,13 @@
 [![Python](https://img.shields.io/badge/Python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![uv](https://img.shields.io/badge/package%20manager-uv-DE5FE9)](https://docs.astral.sh/uv/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Status](https://img.shields.io/badge/Status-v0.2.0-brightgreen)](#estado-del-proyecto)
+[![Status](https://img.shields.io/badge/Status-v0.2.1-brightgreen)](#estado-del-proyecto)
 
 ---
 
 ## Estado del proyecto
 
-> **v0.2.0 — Soporte completo de plantillas de PR y mejoras de `--pr`.**
+> **v0.2.1 — Instaladores rápidos `install.ps1` / `install.sh`, plantillas de PR y mejoras de `--pr`.**
 > `quill` está implementado, verificado (`ruff`, `mypy --strict`, suite `pytest` en verde) e instalado globalmente en el `PATH` con los ejecutables `quill` y `git-quill` (ver [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](docs/ROADMAP.md) y [TASK.md](docs/TASK.md)).
 
 ---
@@ -82,7 +82,36 @@ Consulta la justificación técnica completa y comparativas en [docs/STACK_TECH.
 
 ## Instalación global en `PATH`
 
-### Prerrequisitos
+### Instalación rápida (1 comando, recomendada)
+
+Los instaladores verifican si existe `uv` (lo instalan automáticamente si falta), descargan el wheel del último Release de GitHub (con *fallback* a `git+https`) y exponen tanto `quill` como `git-quill` en tu `PATH`:
+
+**Windows (PowerShell):**
+```powershell
+irm https://raw.githubusercontent.com/Anderson-Oloroso/quill/main/install.ps1 | iex
+```
+
+**Linux / macOS (Bash/Zsh):**
+```bash
+curl -LsSf https://raw.githubusercontent.com/Anderson-Oloroso/quill/main/install.sh | sh
+```
+
+**Fijar una versión específica:**
+```powershell
+# Windows (PowerShell)
+$env:QUILL_VERSION = "v0.2.1"; irm https://raw.githubusercontent.com/Anderson-Oloroso/quill/main/install.ps1 | iex
+```
+```bash
+# Linux / macOS
+curl -LsSf https://raw.githubusercontent.com/Anderson-Oloroso/quill/main/install.sh | QUILL_VERSION=v0.2.1 sh
+```
+
+**O directamente con `uv` desde el `.whl` del Release:**
+```bash
+uv tool install https://github.com/Anderson-Oloroso/quill/releases/download/v0.2.1/quill-0.2.1-py3-none-any.whl
+```
+
+### Prerrequisitos (instalación manual desde el repo)
 
 - Python `>=3.11`
 - `uv` instalado y disponible en `PATH`
@@ -108,14 +137,14 @@ uv tool install .
 ```powershell
 Get-Command quill, git-quill
 quill --help
-git quill --help
+git-quill --help
 ```
 
 **Linux / macOS (Bash/Zsh):**
 ```bash
 which quill git-quill
 quill --help
-git quill --help
+git-quill --help
 ```
 
 *(En caso de que el directorio de binarios de `uv` no esté en `PATH`, ejecuta `uv tool update-shell` y reinicia la terminal).*

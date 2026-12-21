@@ -6,6 +6,16 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+### Added
+- **Instaladores de 1 comando (`install.ps1` e `install.sh`):** scripts oficiales para Windows (PowerShell 5.1/7+, TLS 1.2) y Linux/macOS (POSIX `sh`) que instalan `uv` si falta, validan `QUILL_VERSION` SemVer opcional, resuelven el `.whl` desde GitHub Releases (con *fallback* a `git+https`), configuran el `PATH` y verifican `quill --version`.
+- **`.gitattributes`:** asegura saltos de línea `LF` en `*.sh` y `CRLF` en `*.ps1` para compatibilidad multiplataforma.
+- **Publicación de instaladores en Releases:** `.github/workflows/release.yml` adjunta ahora `install.ps1` e `install.sh` junto a `dist/*` en cada GitHub Release.
+
+### Changed
+- **Documentación de instalación en `README.md`:** añadidos comandos rápidos de instalación (`irm ... | iex` / `curl ... | sh`), fijado de `QUILL_VERSION`, descarga directa del `.whl` y corrección `git quill --help` → `git-quill --help` en el bloque de verificación.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added
@@ -42,6 +52,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0
 - **Protección de ramas e historial:** bloqueo por defecto en `main`, `master` y `develop` (incluso con `--auto`, `exit code 4`) salvo `-b` o `--force-main` (que nunca desactiva secretos); `--amend`/`--undo` bloqueados si `HEAD` ya fue pusheado; `git fetch` fail-closed antes de `git push`.
 - **Seguridad en terminal:** `strip_terminal_escapes()` (ANSI/OSC/bidi) + `rich.markup.escape()` obligatorio en todo dato externo y `pretty_exceptions_show_locals=False`.
 
-[Unreleased]: https://github.com/Anderson-Oloroso/quill/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Anderson-Oloroso/quill/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/Anderson-Oloroso/quill/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Anderson-Oloroso/quill/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Anderson-Oloroso/quill/releases/tag/v0.1.0
