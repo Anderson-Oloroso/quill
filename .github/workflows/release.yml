@@ -102,7 +102,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* \
+          gh release create "${GITHUB_REF_NAME}" dist/* install.ps1 install.sh \
             --title "quill ${GITHUB_REF_NAME}" \
             --notes-file release_notes.md \
             --verify-tag
