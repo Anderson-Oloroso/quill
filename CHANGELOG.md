@@ -6,6 +6,22 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Added
+- **Soporte de plantillas de Pull Request (`pull_request_template.md`):** descubrimiento *case-insensitive* siguiendo precedencia de GitHub (`.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/*.md`, `docs/pull_request_template.md`, `pull_request_template.md`) en `core/pr_template.py`.
+- **Adaptación inteligente y offline a plantillas:** `OpenRouterClient.generate_pr_description()` envuelve la plantilla en un delimitador con *nonce* independiente solicitando JSON `{"title", "body"}` fiel a sus encabezados y checklists; `render_template_offline()` preserva secciones, comentarios guía y marca checkboxes `- [x]` en modo sin red.
+- **Nuevos flags para `--pr`:** `--template <nombre>`, `--draft`, `--label <etiqueta>` (repetible) y `--reviewer <usuario>` (repetible), validados contra inyección de flags en `gh pr create --body-file -`.
+- **Revisión interactiva y push previo en PRs:** flujo `Accept / Edit body / Regenerate / Cancel` (`ExitCode 130`) antes de copiar/abrir el PR, y verificación/push automático (`--auto`) o confirmado (interactivo) cuando la rama aún no ha sido publicada en el remoto.
+- **Vinculación automática de issues:** `extract_issue_numbers()` detecta referencias en rama (`feat/issue-42`) y commits (`#42`) para sugerir `Closes #N`.
+- **`PRDescription` extendido:** nuevos campos opcionales `rendered_body` y `template_path` en `domain/models.py` (100% retrocompatible).
+
+### Fixed
+- **Alcance exacto de PR en `adapters/git_client.py`:** `get_pr_diff_stat()` ahora usa `<base>...HEAD` (*merge-base*, consistente con `get_pr_diff()`) y `build_diff_context(base_branch=...)` obtiene los archivos reales del PR con `get_pr_files()` (`git diff --name-status <base>...HEAD`) en lugar de `git status`.
+
+### Security
+- **Guardas para plantillas de PR:** rechazo de *symlinks*, validación de permanencia dentro de `repo_root`, tope de `64 KiB`, limpieza `strip_terminal_escapes()` (ANSI/OSC/bidi), aislamiento con *nonce* anti-*Prompt Injection* y re-escaneo en Compuerta 2 (`pre_commit`) antes de copiar o enviar a `gh`.
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
@@ -26,5 +42,6 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0
 - **Protección de ramas e historial:** bloqueo por defecto en `main`, `master` y `develop` (incluso con `--auto`, `exit code 4`) salvo `-b` o `--force-main` (que nunca desactiva secretos); `--amend`/`--undo` bloqueados si `HEAD` ya fue pusheado; `git fetch` fail-closed antes de `git push`.
 - **Seguridad en terminal:** `strip_terminal_escapes()` (ANSI/OSC/bidi) + `rich.markup.escape()` obligatorio en todo dato externo y `pretty_exceptions_show_locals=False`.
 
-[Unreleased]: https://github.com/Anderson-Oloroso/quill/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Anderson-Oloroso/quill/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Anderson-Oloroso/quill/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Anderson-Oloroso/quill/releases/tag/v0.1.0

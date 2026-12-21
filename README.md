@@ -5,14 +5,14 @@
 [![Python](https://img.shields.io/badge/Python-%3E%3D3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![uv](https://img.shields.io/badge/package%20manager-uv-DE5FE9)](https://docs.astral.sh/uv/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Status](https://img.shields.io/badge/Status-v0.1.0-brightgreen)](#estado-del-proyecto)
+[![Status](https://img.shields.io/badge/Status-v0.2.0-brightgreen)](#estado-del-proyecto)
 
 ---
 
 ## Estado del proyecto
 
-> **v0.1.0 — Fases 0–4 completadas.**
-> `quill` está implementado, verificado (`ruff`, `mypy --strict`, `138` pruebas `pytest` en verde) e instalado globalmente en el `PATH` con los ejecutables `quill` y `git-quill` (ver [ROADMAP.md](docs/ROADMAP.md) y [TASK.md](docs/TASK.md)).
+> **v0.2.0 — Soporte completo de plantillas de PR y mejoras de `--pr`.**
+> `quill` está implementado, verificado (`ruff`, `mypy --strict`, suite `pytest` en verde) e instalado globalmente en el `PATH` con los ejecutables `quill` y `git-quill` (ver [CHANGELOG.md](CHANGELOG.md), [ROADMAP.md](docs/ROADMAP.md) y [TASK.md](docs/TASK.md)).
 
 ---
 
@@ -175,9 +175,13 @@ Todos los comandos y flags son válidos tanto con `quill` como con `git quill`:
 | `--check` | Auditoría Pre-flight en modo solo lectura | **Prioridad absoluta sobre `--auto`**. Reporta rama, estado, hallazgos `SEC-*` y comandos simulados con `[dry-run] → ...` sin modificar Git ni llamar al LLM |
 | `-b [nombre]` | Crea/cambia a una rama de trabajo | Desbloquea operaciones desde ramas protegidas (`main`, `master`, `develop`). Si se omite `[nombre]`, sugiere uno |
 | `--auto` | Ejecución no interactiva | Acepta la propuesta validada y hace commit; combinado con `-b --auto` ejecuta `git push -u origin <rama>` |
-| `--pr` | Genera descripción de Pull Request | Produce título y cuerpo estructurado en Markdown y lo copia al portapapeles (o salida estándar en *headless*) |
-| `--pr --open` | Crea la PR en GitHub | Ejecuta `gh pr create --body-file -` con `shell=False` usando la descripción generada |
+| `--pr` | Genera descripción de Pull Request | Usa `<base>...HEAD`, detecta `pull_request_template.md` (`.github/`, `PULL_REQUEST_TEMPLATE/`, `docs/` o raíz), extrae `Closes #N`, ofrece revisión interactiva y copia al portapapeles |
+| `--pr --open` | Crea la PR en GitHub | Verifica/empuja la rama si es local y ejecuta `gh pr create --body-file -` con `shell=False` usando la descripción generada |
 | `--base <rama>` | Rama destino para diff/PR | Define la rama base usada al construir el contexto de `--pr` (por defecto la rama base configurada) |
+| `--template <nombre>` | Plantilla de PR explícita | Selecciona una plantilla cuando existen varias en `.github/PULL_REQUEST_TEMPLATE/` (requiere `--pr`) |
+| `--draft` | Abre el PR como borrador | Pasa `--draft` a `gh pr create` (requiere `--pr --open`) |
+| `--label <etiqueta>` | Añade etiqueta(s) al PR | Repetible; pasa `--label` de forma segura a `gh pr create` (requiere `--pr --open`) |
+| `--reviewer <usuario>` | Solicita revisor(es) al PR | Repetible; pasa `--reviewer` de forma segura a `gh pr create` (requiere `--pr --open`) |
 | `--atomic` | Planificación en commits atómicos | Agrupa cambios por responsabilidad lógica para evitar commits monolíticos |
 | `--body` | Incluye cuerpo detallado en el commit | Añade contexto técnico (`body`) debajo del encabezado *Conventional Commit* |
 | `--amend` | Enmienda el último commit | Reescribe el mensaje/contenido del commit previo **solo si no ha sido pusheado** |
@@ -279,6 +283,7 @@ quill/
 │   ├── core/                       #   [Fase 1] Lógica de negocio sin I/O acoplado
 │   │   ├── __init__.py
 │   │   ├── config.py               #     Carga y fusión de config global/local/env
+│   │   ├── pr_template.py          #     Descubrimiento seguro de PR templates, issues y render offline
 │   │   ├── sanitizer.py            #     Doble compuerta SEC-001–SEC-012 + SEC-FILE y truncado 8,000 chars
 │   │   ├── validator.py            #     Regex estricta Conventional Commits y reglas de rama
 │   │   └── planner.py              #     Orquestación de flujo interactivo, --auto y --atomic

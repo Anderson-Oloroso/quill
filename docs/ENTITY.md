@@ -277,7 +277,9 @@ Configuración efectiva e inmutable inyectada desde `cli/app.py` hacia `core/` y
 | `base_branch` | `str` | *(obligatorio)* | Rama destino no vacía |
 | `head_branch` | `str` | *(obligatorio)* | Rama origen no vacía |
 | `source` | `ProposalSource` | *(obligatorio)* | Trazabilidad (`LLM`, `LLM_RETRY`, `OFFLINE_FALLBACK`, `USER_EDITED`) |
-| `to_markdown()` *(method)* | `str` | — | Renderiza Markdown estándar para portapapeles y para `stdin` de `gh pr create --body-file -` |
+| `rendered_body` | `str \| None` | `None` | Cuerpo Markdown final cuando el PR se adapta a una plantilla o se edita manualmente |
+| `template_path` | `str \| None` | `None` | Ruta relativa POSIX de la plantilla de PR utilizada (si aplica) |
+| `to_markdown()` *(method)* | `str` | — | Devuelve `rendered_body` si existe; en otro caso renderiza Markdown estándar para portapapeles y `stdin` de `gh pr create --body-file -` |
 
 ---
 

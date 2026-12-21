@@ -141,9 +141,11 @@ Todas las invocaciones funcionan de manera idéntica como **`quill ...`** o **`g
 | `--check` | Flujo raíz | Auditoría Pre-flight solo lectura | **Prevalece sobre `--auto`**. Reporta rama, estado, hallazgos `SEC-*` y comandos simulados `[dry-run] → ...` (`0` limpio, `3` bloqueado) |
 | `-b [nombre]` | Flujo raíz | Crea/cambia a nueva rama | Desbloquea flujos desde ramas protegidas. Si se omite `[nombre]`, sugiere uno válido. Validado con regex + `git check-ref-format --branch` |
 | `--auto` | Flujo raíz | Modo no interactivo | Omite `Questionary`; si se combina con `-b --auto`, ejecuta `git fetch` previo + `git push -u origin <rama>` |
-| `--pr` | Flujo raíz | Genera `PRDescription` Markdown | Compara rama actual vs `--base` (o rama base configurada); copia al portapapeles o imprime en *headless* |
-| `--open` | Con `--pr` | Crea PR en GitHub | Invoca `gh pr create --body-file -` vía `stdin` (`shell=False`). Usado sin `--pr` retorna `ExitCode 2` |
+| `--pr` | Flujo raíz | Genera `PRDescription` Markdown | Compara `<base>...HEAD` (merge-base), detecta `pull_request_template.md`, extrae `Closes #N`, ofrece revisión interactiva y copia al portapapeles |
+| `--open` | Con `--pr` | Crea PR en GitHub | Verifica/pushea rama si es local e invoca `gh pr create --body-file -` vía `stdin` (`shell=False`). Usado sin `--pr` retorna `ExitCode 2` |
 | `--base <rama>` | Con `--pr` | Define rama base de comparación | Sobrescribe `base_branch` de `.quill.json` y autodescubrimiento |
+| `--template <nombre>` | Con `--pr` | Selecciona plantilla de PR | Elige una plantilla de `.github/PULL_REQUEST_TEMPLATE/` (validada sin symlinks ni path traversal) |
+| `--draft` / `--label` / `--reviewer` | Con `--pr --open` | Metadatos de PR en GitHub | Pasa flags seguros sin `shell=True`; valores que inicien con `-` se rechazan con `ExitCode 2` |
 | `--atomic` | Flujo raíz | Planifica commits atómicos | Agrupa cambios en unidades lógicas coherentes antes de ejecutar cada par de compuertas |
 | `--body` | Flujo raíz | Añade cuerpo técnico al commit | Complementa el encabezado *Conventional Commit* con contexto multi-línea |
 | `--amend` | Flujo raíz | Enmienda el último commit | Solo permitido si `HEAD` **no** ha sido pusheado; re-ejecuta Pre-flight |

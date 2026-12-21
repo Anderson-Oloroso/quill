@@ -71,3 +71,15 @@ Checklist granular de implementación sincronizado 1:1 con [ROADMAP.md](ROADMAP.
 - [x] **T4.5** Instalar globalmente en `PATH` con `uv tool install --editable .` (verificados ejecutables `quill` y `git-quill`).
 - [x] **T4.6** Verificar globalmente `quill --help`, `git-quill --help`, `git quill --version` y `quill --check` / `git quill --check` desde directorio externo (`git quill --help` es interceptado por Git buscando `git-quill.html`).
 - [x] **T4.7** Actualizar `README.md` y este `TASK.md` para marcar la liberación de `v0.1.0`.
+
+---
+
+## v0.2.0 — Plantillas de PR y Mejoras de `--pr` *(Completada)*
+
+- [x] **T5.1** Extender `PRDescription` con `rendered_body` y `template_path`.
+- [x] **T5.2** Crear `src/quill/core/pr_template.py` (descubrimiento seguro *case-insensitive*, `extract_issue_numbers`, `render_template_offline`).
+- [x] **T5.3** Corregir `get_pr_diff_stat` / `get_pr_files` (`<base>...HEAD`) y ampliar `create_pr` (`--draft`, `--label`, `--reviewer`) en `adapters/git_client.py`.
+- [x] **T5.4** Adaptar `OpenRouterClient.generate_pr_description` con delimitadores *nonce* para `pr_template` e issues.
+- [x] **T5.5** Añadir `--template`, `--draft`, `--label`, `--reviewer`, revisión interactiva de PR y push previo en `cli/app.py` y `cli/ui.py`.
+- [x] **T5.6** Añadir pruebas unitarias e integración (`test_pr_template.py` + ampliaciones en `test_git_client.py`, `test_openrouter.py`, `test_validator.py`, `test_cli.py`).
+- [x] **T5.7** Publicar `v0.2.0` (`pyproject.toml`, `__init__.py`, `uv.lock`, `CHANGELOG.md`, docs, tag y GitHub Release).

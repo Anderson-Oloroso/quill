@@ -379,6 +379,7 @@ Dado que un diff o comentario de código puede contener instrucciones maliciosas
 3. **LLM estrictamente no-agéntico:** La llamada a OpenRouter no expone *tool calling*, *function calling*, acceso a disco ni capacidad de ejecución.
 4. **Validación estructural de salida (`core/validator.py`):** Confirmar formato Conventional Commits (tipo permitido, línea de asunto acotada, sin saltos inesperados en asunto, sin secuencias ANSI/control/markup Rich).
 5. **Confirmación humana antes de efectos secundarios:** El usuario revisa y confirma el mensaje/PR antes de `git commit` o `gh pr create`. *(Riesgo residual transparente: en modo `--auto`, una inyección podría degradar la precisión semántica del mensaje de commit, pero no puede ejecutar comandos, evadir Compuerta 2 ni commitear en ramas protegidas.)*
+6. **Plantillas de Pull Request (`core/pr_template.py`):** Toda plantilla de repositorio (`pull_request_template.md`) se trata como entrada no confiable: se rechazan *symlinks*, rutas fuera de `repo_root` (*path traversal*), archivos `> 64 KiB`, se aplica `strip_terminal_escapes()` (ANSI/OSC/bidi), se aísla en un bloque `pr_template_<nonce>` independiente y el cuerpo generado pasa por la **Compuerta 2 (`pre_commit`)** antes de copiarse o enviarse a `gh pr create --body-file -`.
 
 ---
 
