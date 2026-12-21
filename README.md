@@ -36,6 +36,7 @@
 - **Protección de historial (`--amend` y `--undo`):** permite enmendar o deshacer el último commit **únicamente si no ha sido pusheado** al remoto.
 - **Configuración en capas:** soporte de configuración global (`~/.config/quill/config.json`), configuración compartida del repo (`.quill.json`) y override personal gitignored (`.quill.local.json`), más `OPENROUTER_API_KEY`.
 - **Multiplataforma:** compatibilidad Windows y Linux usando `pathlib`, UTF-8 explícito, `shell=False` en subprocesos y fallback graceful cuando el portapapeles no está disponible (entornos *headless*).
+- **Transparencia de comandos Git (modo aprendizaje):** antes de ejecutar cualquier comando real de Git o `gh` desde `subprocess`, imprime el comando exacto en texto tenue con `Rich` (`[dim]→ git checkout -b feat/openrouter-client[/dim]`, `[dim]→ git push -u origin feat/openrouter-client[/dim]`). Está **activado por defecto** en todos los modos (incluido `--auto`). En `--check` (*dry-run*) muestra los comandos simulados como `[dim][dry-run] → git commit -m "..."[/dim]`. Puede desactivarse con `-q` / `--quiet`.
 - **Sin secretos persistidos:** la documentación y las plantillas jamás almacenan claves reales.
 
 ---
@@ -171,7 +172,7 @@ Todos los comandos y flags son válidos tanto con `quill` como con `git quill`:
 | Comando / Flag | Descripción | Comportamiento clave |
 | :--- | :--- | :--- |
 | *(sin flags)* | Modo interactivo por defecto | Analiza cambios, ejecuta escaneo de secretos, propone *Conventional Commit*, permite editar/aceptar/cancelar |
-| `--check` | Auditoría Pre-flight en modo solo lectura | **Prioridad absoluta sobre `--auto`**. Reporta rama, estado y hallazgos `SEC-*` sin modificar Git ni llamar al LLM |
+| `--check` | Auditoría Pre-flight en modo solo lectura | **Prioridad absoluta sobre `--auto`**. Reporta rama, estado, hallazgos `SEC-*` y comandos simulados con `[dry-run] → ...` sin modificar Git ni llamar al LLM |
 | `-b [nombre]` | Crea/cambia a una rama de trabajo | Desbloquea operaciones desde ramas protegidas (`main`, `master`, `develop`). Si se omite `[nombre]`, sugiere uno |
 | `--auto` | Ejecución no interactiva | Acepta la propuesta validada y hace commit; combinado con `-b --auto` ejecuta `git push -u origin <rama>` |
 | `--pr` | Genera descripción de Pull Request | Produce título y cuerpo estructurado en Markdown y lo copia al portapapeles (o salida estándar en *headless*) |
@@ -182,6 +183,7 @@ Todos los comandos y flags son válidos tanto con `quill` como con `git quill`:
 | `--amend` | Enmienda el último commit | Reescribe el mensaje/contenido del commit previo **solo si no ha sido pusheado** |
 | `--undo` | Revierte el último commit (`soft`) | Deshace el último commit conservando los cambios **solo si no ha sido pusheado** |
 | `--force-main` | Permite commit directo en rama protegida | Omite el bloqueo `ExitCode 4` de forma explícita y consciente (no desactiva el escaneo de secretos) |
+| `-q`, `--quiet` | Oculta la traza de comandos Git/`gh` | Desactiva el modo aprendizaje (transparencia de comandos) para salida mínima; por defecto está desactivado |
 | `config` | Gestión de configuración global | Crea/edita `~/.config/quill/config.json` y valida `OPENROUTER_API_KEY` |
 | `init` | Inicialización del repositorio | Crea `.quill.json` con políticas locales y ramas protegidas por defecto |
 
@@ -227,7 +229,11 @@ git quill --undo
 # 7. Commit explícito en rama protegida (solo bajo responsabilidad del autor)
 quill --force-main --body
 
-# 8. Configuración inicial
+# 8. Salida mínima ocultando los comandos Git/gh (desactiva el modo aprendizaje)
+quill --auto --quiet
+git quill -b feat/cache-layer --auto -q
+
+# 9. Configuración inicial
 quill config
 git quill init
 ```

@@ -16,6 +16,7 @@
 | [ADR-005](#adr-005-precedencia-absoluta-de---check-sobre---auto-y-proteccion-de-ramas) | Precedencia absoluta de `--check` sobre `--auto` y bloqueo de ramas protegidas (`--force-main`) | Aceptado | Seguridad operativa y prevención de accidentes |
 | [ADR-006](#adr-006-dataclasses-de-stdlib-mypy---strict-subprocess-seguro-y-doble-compuerta) | `dataclasses` tipadas de stdlib (`mypy --strict`), `subprocess` sin `shell=True` y doble compuerta Pre-flight | Aceptado | DevSecOps, rendimiento e integridad estática |
 | [ADR-007](#adr-007-dual-entrypoint-quill-y-git-quill-para-subcomando-nativo-de-git) | Dual entrypoint (`quill` y `git-quill`) para invocación nativa como `git quill` | Aceptado | Ergonomía CLI multiplataforma |
+| [ADR-008](#adr-008-transparencia-de-comandos-git-por-defecto-modo-aprendizaje-y-flag---quiet---q) | Transparencia de comandos Git por defecto (modo aprendizaje) y flag `--quiet` / `-q` | Aceptado | UX, aprendizaje y desacoplamiento DAG |
 
 ---
 
@@ -162,3 +163,24 @@
 - **Consecuencias negativas:**
   - En mensajes de `--help` o errores, `prog_name` debe normalizarse de forma limpia (o mostrarse claramente como `quill`) para no confundir al usuario al invocarse vía `git-quill`.
   - Si en Windows el directorio de scripts de `uv tool` no está en `PATH`, `git quill` no se resolverá hasta añadirlo y reabrir la terminal (se documenta en verificación post-instalación).
+
+---
+
+## ADR-008: Transparencia de comandos Git por defecto (modo aprendizaje) y flag `--quiet` / `-q`
+
+- **Estado:** Aceptado (Fase 0)
+- **Contexto:** Una herramienta de automatización Git corre el riesgo de convertirse en una "caja negra" que oculta qué comandos se ejecutan sobre el repositorio y el remoto, dificultando tanto la depuración como el aprendizaje continuo de Git (ramas, staging, commits, `fetch`, `push` y `gh pr create`).
+- **Decisión:**
+  1. **Activado por defecto en todos los modos (incluido `--auto`):** antes de ejecutar cualquier comando real de Git o `gh` vía `subprocess`, se imprime el comando exacto en texto tenue/gris mediante `Rich` (por ejemplo: `[dim]→ git checkout -b feat/openrouter-client[/dim]` o `[dim]→ git push -u origin feat/openrouter-client[/dim]`).
+  2. **Prefijo explícito en `--check` (*dry-run*):** las operaciones de escritura simuladas se muestran como `[dim][dry-run] → <comando>[/dim]` (por ejemplo: `[dim][dry-run] → git commit -m "..."[/dim]`) sin ejecutar mutaciones en Git.
+  3. **Opt-out con `--quiet` / `-q`:** flag booleano (`False` por defecto) que oculta la traza de comandos cuando se desea una salida mínima.
+  4. **Desacoplamiento estricto (DAG acíclico):** `adapters/git_client.py` no importa `Rich`; recibe un callback opcional `on_command: Callable[[Sequence[str], bool], None] | None = None` (`dry_run: bool`). `cli/ui.py` implementa `render_command(argv, *, dry_run=False, quiet=False)` formateando con `shlex.join`, aplicando `rich.markup.escape()` y sin imprimir nunca contenido de `stdin` ni secretos. `cli/app.py` conecta el hook con `-q` / `--quiet`.
+- **Alternativas descartadas:**
+  - *Modo `--verbose` opt-in:* mantiene oculto el comportamiento real por defecto y pierde el valor didáctico y de auditabilidad inmediata.
+  - *Importar `Rich` directamente dentro de `adapters/git_client.py`:* rompe la arquitectura por capas definida en [ADR-002](#adr-002-arquitectura-limpia-por-capas-en-dag-estrictamente-aciclico) y complica las pruebas unitarias del adaptador.
+- **Consecuencias positivas:**
+  - Transparencia total y aprendizaje activo de Git en cada ejecución, incluso con `--auto` y `--check`.
+  - Mantiene intacto el DAG acíclico y la seguridad de salida (`rich.markup.escape()` y cero fuga de `stdin`/secretos).
+  - Salida compacta disponible en cualquier momento con `-q` / `--quiet`.
+- **Consecuencias negativas:**
+  - Incrementa ligeramente las líneas de salida en terminal por defecto (mitigable con `-q` / `--quiet` en scripts o entornos donde se prefiera salida mínima).

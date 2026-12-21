@@ -45,10 +45,10 @@ Checklist granular de implementación sincronizado 1:1 con [ROADMAP.md](ROADMAP.
 ## Fase 2 — Adaptadores Externos *(Planificada)*
 
 - [ ] **T2.1** Crear `src/quill/adapters/__init__.py`.
-- [ ] **T2.2** Crear `src/quill/adapters/git_client.py` (wrapper `git` y `gh` con `shell=False`, UTF-8, detección de commit pusheado para `--amend`/`--undo`, `git push -u origin <rama>` en `-b --auto` y `gh pr create --body-file -`).
+- [ ] **T2.2** Crear `src/quill/adapters/git_client.py` (wrapper `git` y `gh` con `shell=False`, UTF-8, detección de commit pusheado para `--amend`/`--undo`, `git push -u origin <rama>` en `-b --auto`, `gh pr create --body-file -` y hook opcional `on_command(argv, dry_run)` previo a cada comando real o simulado en `--check`).
 - [ ] **T2.3** Crear `src/quill/adapters/openrouter.py` (cliente `httpx` hacia OpenRouter API, timeouts, manejo de `LLMError`, sin loggear API keys, retry hasta 2 intentos).
 - [ ] **T2.4** Crear `src/quill/adapters/clipboard.py` (`pyperclip` con fallback graceful en entornos *headless*).
-- [ ] **T2.5** Crear `tests/unit/test_git_client.py` (fakes/repos temporales, `shell=False`, bloqueos de `--amend`/`--undo` si ya fue pusheado y construcción de comandos `gh`).
+- [ ] **T2.5** Crear `tests/unit/test_git_client.py` (fakes/repos temporales, `shell=False`, bloqueos de `--amend`/`--undo` si ya fue pusheado, construcción de comandos `gh` e invocación del hook `on_command` en ejecución real y `dry_run`).
 - [ ] **T2.6** Crear `tests/unit/test_openrouter.py` (pruebas con `httpx.MockTransport`: éxito, retry de formato, agotamiento de reintentos, 401/429/5xx y timeout).
 
 ---
@@ -56,9 +56,9 @@ Checklist granular de implementación sincronizado 1:1 con [ROADMAP.md](ROADMAP.
 ## Fase 3 — CLI & UX *(Planificada)*
 
 - [ ] **T3.1** Crear `src/quill/cli/__init__.py`.
-- [ ] **T3.2** Crear `src/quill/cli/ui.py` (tablas/paneles `rich`, prompts `questionary`, vista de hallazgos `SEC-*`, fallback offline interactivo y captura de `Ctrl+C` → `130`).
-- [ ] **T3.3** Crear `src/quill/cli/app.py` con función `run()` (entrypoints `quill` y `git-quill`), subcomandos `config` e `init`, todos los flags obligatorios y mapeo exacto de `ExitCode` (`0`, `1`, `2`, `3`, `4`, `130`).
-- [ ] **T3.4** Crear `tests/integration/test_cli.py` cubriendo modo interactivo, `--check` sobre `--auto`, `-b [nombre]`, `-b --auto`, `--pr`, `--pr --open`, `--base`, `--atomic`, `--body`, `--amend`, `--undo`, `--force-main`, `config`, `init` y todos los códigos de salida.
+- [ ] **T3.2** Crear `src/quill/cli/ui.py` (tablas/paneles `rich`, `render_command` en formato `[dim]→ <cmd>[/dim]` y `[dim][dry-run] → <cmd>[/dim]` con `shlex.join` y `rich.markup.escape()`, prompts `questionary`, vista de hallazgos `SEC-*`, fallback offline interactivo y captura de `Ctrl+C` → `130`).
+- [ ] **T3.3** Crear `src/quill/cli/app.py` con función `run()` (entrypoints `quill` y `git-quill`), subcomandos `config` e `init`, todos los flags obligatorios (incluido `--quiet` / `-q` para ocultar traza; activo por defecto incluso en `--auto`) y mapeo exacto de `ExitCode` (`0`, `1`, `2`, `3`, `4`, `130`).
+- [ ] **T3.4** Crear `tests/integration/test_cli.py` cubriendo modo interactivo, modo aprendizaje por defecto, `--check` (`[dry-run] → ...`) sobre `--auto`, `--quiet`/`-q`, `-b [nombre]`, `-b --auto`, `--pr`, `--pr --open`, `--base`, `--atomic`, `--body`, `--amend`, `--undo`, `--force-main`, `config`, `init` y todos los códigos de salida.
 
 ---
 
