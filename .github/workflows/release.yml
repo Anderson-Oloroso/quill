@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify, build, and publish release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Sync dependencies
+        run: uv sync --dev --frozen
+
+      - name: Verify tag matches pyproject.toml, __init__.py, and CHANGELOG.md
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          uv run python - "$VERSION" <<'PY'
+          import pathlib
+          import re
+          import sys
+          import tomllib
+
+          expected = sys.argv[1]
+          pyproject = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))
+          proj_ver = pyproject["project"]["version"]
+          init_text = pathlib.Path("src/quill/__init__.py").read_text(encoding="utf-8")
+          match = re.search(r'__version__\s*:\s*str\s*=\s*"([^"]+)"', init_text)
+          init_ver = match.group(1) if match else ""
+          changelog = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+
+          errors = []
+          if proj_ver != expected:
+              errors.append(f"pyproject.toml version '{proj_ver}' != tag '{expected}'")
+          if init_ver != expected:
+              errors.append(f"src/quill/__init__.py __version__ '{init_ver}' != tag '{expected}'")
+          if f"## [{expected}]" not in changelog:
+              errors.append(f"CHANGELOG.md missing section '## [{expected}]'")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+          print(f"Verified version consistency for {expected}")
+          PY
+
+      - name: Run Ruff lint
+        run: uv run ruff check .
+
+      - name: Run MyPy strict type-checking
+        run: uv run mypy src/
+
+      - name: Run Pytest suite
+        run: uv run pytest
+
+      - name: Build wheel and sdist
+        run: uv build
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          uv run python - "$VERSION" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          version = sys.argv[1]
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          pattern = re.compile(
+              rf"^## \[{re.escape(version)}\][^\n]*\n(.*?)(?=^## \[|\Z)",
+              re.MULTILINE | re.DOTALL,
+          )
+          match = pattern.search(text)
+          if not match:
+              sys.exit(f"Could not extract changelog section for {version}")
+          body = match.group(1).strip()
+          # Drop trailing reference-link definitions if captured
+          body = re.sub(r"\n\[[^\]]+\]:\s+https?://.*$", "", body, flags=re.MULTILINE).strip()
+          pathlib.Path("release_notes.md").write_text(body + "\n", encoding="utf-8")
+          PY
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "quill ${GITHUB_REF_NAME}" \
+            --notes-file release_notes.md \
+            --verify-tag
