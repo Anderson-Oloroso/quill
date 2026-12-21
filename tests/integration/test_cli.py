@@ -425,3 +425,109 @@ def test_normalize_cli_args_handles_optional_branch_value() -> None:
     assert normalize_cli_args(["--branch", "-q"]) == ["--branch", "__AUTO__", "-q"]
     assert normalize_cli_args(["-b", "feat/custom", "--auto"]) == ["-b", "feat/custom", "--auto"]
     assert normalize_cli_args(["--branch=feat/inline"]) == ["--branch=feat/inline"]
+
+
+def test_edge_clean_repo_check_and_auto(tmp_path: Path) -> None:
+    repo, _bare = _init_repo(tmp_path)
+    ui, out_buf, err_buf = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(cwd=repo, home_dir=tmp_path / "home", env={}, ui=ui)
+    )
+
+    check_res = runner.invoke(app, ["--check"])
+    assert check_res.exit_code == 0
+    assert "No changed files detected" in out_buf.getvalue()
+
+    auto_res = runner.invoke(app, ["--auto"])
+    assert auto_res.exit_code == int(ExitCode.RUNTIME_ERROR)
+    assert "no changes" in err_buf.getvalue().lower()
+
+
+def test_edge_unicode_spaces_and_binary_file(tmp_path: Path) -> None:
+    repo, _bare = _init_repo(tmp_path)
+    spaced_dir = repo / "notas de prueba"
+    spaced_dir.mkdir()
+    (spaced_dir / "café.txt").write_text("hola mundo\n", encoding="utf-8")
+    (repo / "image.bin").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+
+    ui, out_buf, _err_buf = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(cwd=repo, home_dir=tmp_path / "home", env={}, ui=ui)
+    )
+    check_res = runner.invoke(app, ["--check"])
+    assert check_res.exit_code == 0
+    assert "café.txt" in out_buf.getvalue() or "notas de prueba" in out_buf.getvalue()
+
+    auto_res = runner.invoke(app, ["-b", "feat/unicode-test", "--auto"])
+    assert auto_res.exit_code == 0
+    assert _raw_git(repo, "branch", "--show-current") == "feat/unicode-test"
+
+
+def test_edge_large_diff_over_8000_chars_check_succeeds(tmp_path: Path) -> None:
+    repo, _bare = _init_repo(tmp_path)
+    big_content = "\n".join(f"item_{idx} = 'value_{idx}'" for idx in range(450))
+    (repo / "big.py").write_text(big_content + "\n", encoding="utf-8")
+    assert len(big_content) > 8000
+
+    ui, _out_buf, _err_buf = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(cwd=repo, home_dir=tmp_path / "home", env={}, ui=ui)
+    )
+    result = runner.invoke(app, ["--check"])
+    assert result.exit_code == 0
+
+
+def test_edge_detached_head_pr_fails_clearly(tmp_path: Path) -> None:
+    repo, _bare = _init_repo(tmp_path)
+    _raw_git(repo, "checkout", "--detach", "HEAD")
+
+    ui, _out_buf, err_buf = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(cwd=repo, home_dir=tmp_path / "home", env={}, ui=ui)
+    )
+    result = runner.invoke(app, ["--pr", "--base", "main"])
+    assert result.exit_code == int(ExitCode.RUNTIME_ERROR)
+    assert "detached HEAD" in err_buf.getvalue()
+
+
+def test_edge_pr_open_when_gh_missing_copies_and_exits_1(tmp_path: Path) -> None:
+    repo, _bare = _init_repo(tmp_path)
+    _raw_git(repo, "checkout", "-b", "feat/no-gh")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    _raw_git(repo, "add", "a.py")
+    _raw_git(repo, "commit", "-m", "feat: add a")
+
+    copied: list[str] = []
+
+    def runner_no_gh(
+        argv: Sequence[str],
+        *,
+        cwd: Path,
+        stdin: str | None = None,
+        env: Mapping[str, str] | None = None,
+        timeout: float = 20.0,
+    ) -> CommandResult:
+        if argv[0] == "gh":
+            return CommandResult(
+                argv=tuple(argv),
+                returncode=127,
+                stdout="",
+                stderr="gh: command not found",
+            )
+        return _subprocess_runner(argv, cwd=cwd, stdin=stdin, env=env, timeout=timeout)
+
+    ui, _out_buf, err_buf = _make_ui()
+    configure_runtime_deps(
+        RuntimeDeps(
+            cwd=repo,
+            home_dir=tmp_path / "home",
+            env={},
+            git_runner=runner_no_gh,
+            ui=ui,
+            copy_fn=copied.append,
+        )
+    )
+    result = runner.invoke(app, ["--pr", "--open", "--base", "main"])
+    assert result.exit_code == int(ExitCode.RUNTIME_ERROR)
+    assert copied and "## Summary" in copied[0]
+    assert "gh" in err_buf.getvalue().lower()
