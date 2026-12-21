@@ -320,7 +320,7 @@ Detalle completo en [docs/SECURITY.md](docs/SECURITY.md).
 
 ## Calidad de código
 
-Una vez implementadas las fases de código (`src/quill/` y `tests/`), las verificaciones configuradas en `pyproject.toml` son:
+Las verificaciones configuradas en `pyproject.toml` (también ejecutadas automáticamente en GitHub Actions `.github/workflows/ci.yml` en Ubuntu/Windows con Python `3.11` y `3.12`) son:
 
 ```bash
 # Linting y reglas de seguridad estática (E, F, W, I, N, UP, B, S, SIM, RUF)
@@ -335,10 +335,28 @@ uv run pytest
 
 ---
 
+## Versionado y Releases
+
+`quill` sigue [Semantic Versioning 2.0.0](https://semver.org/lang/es/) y mantiene el historial en [CHANGELOG.md](CHANGELOG.md) bajo [Keep a Changelog 1.1.0](https://keepachangelog.com/es-ES/1.1.0/).
+
+Para publicar una nueva versión (controlado automáticamente por `.github/workflows/release.yml` y `.github/release.yml`):
+
+1. Actualiza la versión en `pyproject.toml` y `src/quill/__init__.py`.
+2. Mueve los cambios de `[Unreleased]` a `## [X.Y.Z] - YYYY-MM-DD` en [CHANGELOG.md](CHANGELOG.md).
+3. Haz commit en `main`, crea el tag anotado y súbelo:
+   ```bash
+   git tag -a vX.Y.Z -m "release: vX.Y.Z"
+   git push origin main --follow-tags
+   ```
+El workflow verifica la consistencia del tag contra `pyproject.toml`, `__init__.py` y `CHANGELOG.md`, corre `ruff`, `mypy --strict` y `pytest`, construye el *wheel* y *sdist* con `uv build`, y publica el GitHub Release con las notas extraídas del changelog.
+
+---
+
 ## Documentación técnica
 
 | Documento | Contenido |
 | :--- | :--- |
+| [CHANGELOG.md](CHANGELOG.md) | Historial de versiones bajo *Keep a Changelog* y *SemVer* |
 | [docs/ENTITY.md](docs/ENTITY.md) | Entidades de dominio, errores y esquemas JSON de configuración |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arquitectura por capas, responsabilidades y flujos de ejecución |
 | [docs/SECURITY.md](docs/SECURITY.md) | Catálogo `SEC-001`–`SEC-012` + `SEC-FILE`, doble compuerta y mitigaciones |
@@ -353,4 +371,4 @@ uv run pytest
 
 - **Autor:** Henrik Anderson Oloroso García ([`Anderson-Oloroso`](https://github.com/Anderson-Oloroso))
 - **Repositorio:** [https://github.com/Anderson-Oloroso/quill](https://github.com/Anderson-Oloroso/quill)
-- **Licencia:** [MIT](https://opensource.org/licenses/MIT)
+- **Licencia:** [MIT](LICENSE)
