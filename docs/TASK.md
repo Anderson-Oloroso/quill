@@ -42,14 +42,14 @@ Checklist granular de implementación sincronizado 1:1 con [ROADMAP.md](ROADMAP.
 
 ---
 
-## Fase 2 — Adaptadores Externos *(Planificada)*
+## Fase 2 — Adaptadores Externos *(Completada)*
 
-- [ ] **T2.1** Crear `src/quill/adapters/__init__.py`.
-- [ ] **T2.2** Crear `src/quill/adapters/git_client.py` (wrapper `git` y `gh` con `shell=False`, UTF-8, detección de commit pusheado para `--amend`/`--undo`, `git push -u origin <rama>` en `-b --auto`, `gh pr create --body-file -` y hook opcional `on_command(argv, dry_run)` previo a cada comando real o simulado en `--check`).
-- [ ] **T2.3** Crear `src/quill/adapters/openrouter.py` (cliente `httpx` hacia OpenRouter API, timeouts, manejo de `LLMError`, sin loggear API keys, retry hasta 2 intentos).
-- [ ] **T2.4** Crear `src/quill/adapters/clipboard.py` (`pyperclip` con fallback graceful en entornos *headless*).
-- [ ] **T2.5** Crear `tests/unit/test_git_client.py` (fakes/repos temporales, `shell=False`, bloqueos de `--amend`/`--undo` si ya fue pusheado, construcción de comandos `gh` e invocación del hook `on_command` en ejecución real y `dry_run`).
-- [ ] **T2.6** Crear `tests/unit/test_openrouter.py` (pruebas con `httpx.MockTransport`: éxito, retry de formato, agotamiento de reintentos, 401/429/5xx y timeout).
+- [x] **T2.1** Crear `src/quill/adapters/__init__.py`.
+- [x] **T2.2** Crear `src/quill/adapters/git_client.py` (wrapper `git` y `gh` con `shell=False`, UTF-8, detección de commit pusheado para `--amend`/`--undo`, `git push -u origin <rama>` en `-b --auto`, `gh pr create --body-file -` y hook opcional `on_command(argv, dry_run)` previo a cada comando real o simulado en `--check`).
+- [x] **T2.3** Crear `src/quill/adapters/openrouter.py` (cliente `httpx` hacia OpenRouter API, timeouts, manejo de `LLMError`, sin loggear API keys, retry hasta 2 intentos).
+- [x] **T2.4** Crear `src/quill/adapters/clipboard.py` (`pyperclip` con fallback graceful en entornos *headless*).
+- [x] **T2.5** Crear `tests/unit/test_git_client.py` (fakes/repos temporales, `shell=False`, bloqueos de `--amend`/`--undo` si ya fue pusheado, construcción de comandos `gh` e invocación del hook `on_command` en ejecución real y `dry_run`).
+- [x] **T2.6** Crear `tests/unit/test_openrouter.py` (pruebas con `httpx.MockTransport`: éxito, retry de formato, agotamiento de reintentos, 401/429/5xx y timeout).
 
 ---
 

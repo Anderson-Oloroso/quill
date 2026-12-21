@@ -10,7 +10,7 @@ Plan incremental de desarrollo para **quill** (`quill` / `git quill`), alineado 
 | :---: | :--- | :---: | :--- |
 | **Fase 0** | Bootstrap & Documentación | Completada | Limpieza previa, repo `quill`, empaquetado, 8 docs, remoto GitHub y respaldo |
 | **Fase 1** | Dominio & Core | Completada | Entidades, errores, configuración, escáner `SEC-*`, validador y planificador |
-| **Fase 2** | Adaptadores Externos | Planificada | `git_client` (`shell=False`), `openrouter` (`httpx`), `clipboard` y tests con fakes |
+| **Fase 2** | Adaptadores Externos | Completada | `git_client` (`shell=False`), `openrouter` (`httpx`), `clipboard` y tests con fakes |
 | **Fase 3** | CLI & UX | Planificada | Interfaz Typer/Rich/Questionary, todos los flags y pruebas de integración |
 | **Fase 4** | Pruebas, Calidad & Empaquetado Global | Planificada | Casos límite, `ruff`, `mypy`, `pytest`, instalación global y smoke test en `PATH` |
 
@@ -95,7 +95,7 @@ Implementar el núcleo puro de dominio y reglas de negocio desacoplado de Git, r
 
 ## Fase 2 — Adaptadores Externos
 
-**Estado:** Planificada.
+**Estado:** Completada (`ruff check .`, `mypy src/` strict y `120` tests en verde).
 
 ### Objetivo
 Encapsular todas las integraciones con el sistema operativo, Git, GitHub CLI, OpenRouter y portapapeles bajo contratos tipados y seguros.
