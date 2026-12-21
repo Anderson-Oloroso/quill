@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final
 
+from quill.core.pr_template import PRTemplate, render_template_offline
 from quill.core.validator import validate_branch_name
 from quill.domain.errors import QuillError
 from quill.domain.models import (
@@ -47,6 +48,10 @@ class ExecutionPlan:
     pr: bool = False
     open_pr: bool = False
     base: str | None = None
+    template: str | None = None
+    draft: bool = False
+    labels: tuple[str, ...] = ()
+    reviewers: tuple[str, ...] = ()
     atomic: bool = False
     body: bool = False
     amend: bool = False
@@ -64,6 +69,24 @@ class AtomicGroup:
     files: tuple[FileChange, ...]
 
 
+def _validate_gh_metadata(values: Sequence[str], flag_name: str) -> tuple[str, ...]:
+    cleaned: list[str] = []
+    for raw in values:
+        item = raw.strip()
+        if not item or "\n" in item or "\r" in item or any(ord(ch) < 32 for ch in item):
+            raise QuillError(
+                f"Invalid value for '{flag_name}': {raw!r}.",
+                exit_code=ExitCode.USAGE_ERROR,
+            )
+        if item.startswith("-"):
+            raise QuillError(
+                f"Value for '{flag_name}' cannot start with '-': {raw!r}.",
+                exit_code=ExitCode.USAGE_ERROR,
+            )
+        cleaned.append(item)
+    return tuple(dict.fromkeys(cleaned))
+
+
 def resolve_execution_plan(
     *,
     check: bool = False,
@@ -73,6 +96,10 @@ def resolve_execution_plan(
     pr: bool = False,
     open_pr: bool = False,
     base: str | None = None,
+    template: str | None = None,
+    draft: bool = False,
+    labels: Sequence[str] = (),
+    reviewers: Sequence[str] = (),
     atomic: bool = False,
     body: bool = False,
     amend: bool = False,
@@ -93,6 +120,20 @@ def resolve_execution_plan(
             exit_code=ExitCode.USAGE_ERROR,
             hint="Run 'quill --pr --base <branch>'.",
         )
+    if template is not None and not pr:
+        raise QuillError(
+            "'--template' requires '--pr'.",
+            exit_code=ExitCode.USAGE_ERROR,
+            hint="Run 'quill --pr --template <name>'.",
+        )
+    if (draft or labels or reviewers) and not (pr and open_pr):
+        raise QuillError(
+            "'--draft', '--label', and '--reviewer' require '--pr --open'.",
+            exit_code=ExitCode.USAGE_ERROR,
+            hint="Run 'quill --pr --open --draft' (or add --label / --reviewer).",
+        )
+    safe_labels = _validate_gh_metadata(labels, "--label")
+    safe_reviewers = _validate_gh_metadata(reviewers, "--reviewer")
     if undo and (amend or atomic or pr or create_branch or branch is not None):
         raise QuillError(
             "'--undo' cannot be combined with '--amend', '--atomic', '--pr', or '-b'.",
@@ -145,6 +186,10 @@ def resolve_execution_plan(
         pr=pr,
         open_pr=open_pr,
         base=base,
+        template=template,
+        draft=draft,
+        labels=safe_labels,
+        reviewers=safe_reviewers,
         atomic=atomic,
         body=body,
         amend=amend,
@@ -287,6 +332,8 @@ def build_offline_pr_description(
     *,
     base_branch: str,
     head_branch: str,
+    template: PRTemplate | None = None,
+    issue_numbers: Sequence[int] = (),
 ) -> PRDescription:
     """Build a structured Markdown PR description without network access."""
     contexts = detect_mixed_contexts(diff_context.files)
@@ -300,13 +347,17 @@ def build_offline_pr_description(
         f"covering {len(diff_context.files)} changed file(s) "
         f"and {len(diff_context.recent_commits)} commit(s)."
     )
+    if issue_numbers and template is None:
+        refs = ", ".join(f"Closes #{num}" for num in issue_numbers)
+        summary = f"{summary} ({refs})"
+
     changes: list[str] = []
     if diff_context.recent_commits:
         changes.extend(diff_context.recent_commits[:15])
     else:
         changes.extend(f"`{item.path}` ({item.status.value})" for item in diff_context.files[:15])
 
-    return PRDescription(
+    pr = PRDescription(
         title=title,
         summary=summary,
         changes=tuple(changes),
@@ -315,4 +366,21 @@ def build_offline_pr_description(
         base_branch=base_branch,
         head_branch=head_branch,
         source=ProposalSource.OFFLINE_FALLBACK,
+        template_path=template.path if template is not None else None,
     )
+    if template is not None:
+        rendered = render_template_offline(template, pr, issue_numbers=issue_numbers)
+        return PRDescription(
+            title=pr.title,
+            summary=pr.summary,
+            changes=pr.changes,
+            type_of_change=pr.type_of_change,
+            testing=pr.testing,
+            breaking_changes=pr.breaking_changes,
+            base_branch=pr.base_branch,
+            head_branch=pr.head_branch,
+            source=pr.source,
+            rendered_body=rendered,
+            template_path=template.path,
+        )
+    return pr

@@ -449,6 +449,8 @@ class PRDescription:
     testing: tuple[str, ...] = ()
     breaking_changes: tuple[str, ...] = ()
     type_of_change: tuple[str, ...] = ()
+    rendered_body: str | None = None
+    template_path: str | None = None
 
     def __post_init__(self) -> None:
         if not self.title or "\n" in self.title or "\r" in self.title:
@@ -462,7 +464,10 @@ class PRDescription:
         _validate_non_empty_string(self.head_branch, "head_branch")
 
     def to_markdown(self) -> str:
-        """Render clean Markdown with standard PR sections."""
+        """Render clean Markdown, using ``rendered_body`` when adapted to a PR template."""
+        if self.rendered_body and self.rendered_body.strip():
+            return self.rendered_body.strip() + "\n"
+
         parts: list[str] = ["## Summary", "", self.summary.strip(), ""]
 
         parts.append("## Changes")

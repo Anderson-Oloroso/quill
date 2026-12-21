@@ -24,6 +24,13 @@ from quill.core.planner import (
     resolve_execution_plan,
     suggest_branch_name,
 )
+from quill.core.pr_template import (
+    PRTemplate,
+    discover_pr_templates,
+    extract_issue_numbers,
+    render_template_offline,
+    resolve_pr_template,
+)
 from quill.core.sanitizer import (
     classify_context,
     redact_secret,
@@ -51,11 +58,14 @@ __all__ = [
     "AtomicGroup",
     "ExecutionMode",
     "ExecutionPlan",
+    "PRTemplate",
     "build_offline_commit_proposal",
     "build_offline_pr_description",
     "classify_context",
     "clean_llm_output",
     "detect_mixed_contexts",
+    "discover_pr_templates",
+    "extract_issue_numbers",
     "get_global_config_path",
     "group_files_for_atomic",
     "load_config",
@@ -63,7 +73,9 @@ __all__ = [
     "load_local_config",
     "parse_commit_proposal",
     "redact_secret",
+    "render_template_offline",
     "resolve_execution_plan",
+    "resolve_pr_template",
     "sanitize_for_llm",
     "save_global_config",
     "scan_pre_commit",
