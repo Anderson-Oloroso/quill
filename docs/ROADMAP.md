@@ -9,7 +9,7 @@ Plan incremental de desarrollo para **quill** (`quill` / `git quill`), alineado 
 | Fase | Nombre | Estado | Enfoque principal |
 | :---: | :--- | :---: | :--- |
 | **Fase 0** | Bootstrap & Documentación | Completada | Limpieza previa, repo `quill`, empaquetado, 8 docs, remoto GitHub y respaldo |
-| **Fase 1** | Dominio & Core | Planificada | Entidades, errores, configuración, escáner `SEC-*`, validador y planificador |
+| **Fase 1** | Dominio & Core | Completada | Entidades, errores, configuración, escáner `SEC-*`, validador y planificador |
 | **Fase 2** | Adaptadores Externos | Planificada | `git_client` (`shell=False`), `openrouter` (`httpx`), `clipboard` y tests con fakes |
 | **Fase 3** | CLI & UX | Planificada | Interfaz Typer/Rich/Questionary, todos los flags y pruebas de integración |
 | **Fase 4** | Pruebas, Calidad & Empaquetado Global | Planificada | Casos límite, `ruff`, `mypy`, `pytest`, instalación global y smoke test en `PATH` |
@@ -52,7 +52,7 @@ Establecer bases limpias, arquitectura acordada, controles DevSecOps y trazabili
 
 ## Fase 1 — Dominio & Core
 
-**Estado:** Planificada.
+**Estado:** Completada (`ruff check .`, `mypy src/` strict y `100` tests en verde).
 
 ### Objetivo
 Implementar el núcleo puro de dominio y reglas de negocio desacoplado de Git, red y terminal.

@@ -26,19 +26,19 @@ Checklist granular de implementación sincronizado 1:1 con [ROADMAP.md](ROADMAP.
 
 ---
 
-## Fase 1 — Dominio & Core *(Planificada)*
+## Fase 1 — Dominio & Core *(Completada)*
 
-- [ ] **T1.1** Crear `src/quill/__init__.py` con metadatos y versión `0.1.0`.
-- [ ] **T1.2** Crear `src/quill/domain/__init__.py` y `src/quill/domain/errors.py` (`QuillError`, `ConfigError`, `GitError`, `SecurityBlockError`, `ProtectedBranchError`, `LLMError`).
-- [ ] **T1.3** Crear `src/quill/domain/models.py` (`GlobalConfig`, `LocalConfig`, `AppConfig`, `FileChange`, `DiffContext`, `SecurityFinding`, `SanitizationResult`, `CommitProposal`, `PRDescription`, `ExitCode`).
-- [ ] **T1.4** Crear `src/quill/core/__init__.py` y `src/quill/core/config.py` (resolución `~/.config/quill/config.json` → `.quill.json` → `.quill.local.json` → `OPENROUTER_API_KEY`).
-- [ ] **T1.5** Crear `src/quill/core/sanitizer.py` con reglas `SEC-001`–`SEC-012` + `SEC-FILE` y doble compuerta (Pre-LLM **antes** de truncar a `8,000` chars y Pre-commit).
-- [ ] **T1.6** Crear `src/quill/core/validator.py` (ramas protegidas `main`/`master`/`develop`, regex estricta Conventional Commits, máx. 2 reintentos y fallback offline).
-- [ ] **T1.7** Crear `src/quill/core/planner.py` (prioridad de `--check` sobre `--auto`, flujo interactivo, `-b [nombre]`, `--atomic`, `--body`, `--amend`, `--undo`, `--force-main`, `--pr`).
-- [ ] **T1.8** Crear `tests/conftest.py` con fixtures reutilizables y utilidades de repositorios temporales.
-- [ ] **T1.9** Crear `tests/unit/test_config.py` (precedencia de capas, JSON inválido, override gitignored y env var).
-- [ ] **T1.10** Crear `tests/unit/test_sanitizer.py` (cobertura positiva/negativa de `SEC-001`–`SEC-012`, `SEC-FILE` y detección más allá del carácter `8,000`).
-- [ ] **T1.11** Crear `tests/unit/test_validator.py` (regex estricta Conventional Commits, ramas protegidas y límite de 2 reintentos).
+- [x] **T1.1** Crear `src/quill/__init__.py` con metadatos y versión `0.1.0`.
+- [x] **T1.2** Crear `src/quill/domain/__init__.py` y `src/quill/domain/errors.py` (`QuillError`, `ConfigError`, `GitError`, `SecurityBlockError`, `ProtectedBranchError`, `LLMError`).
+- [x] **T1.3** Crear `src/quill/domain/models.py` (`GlobalConfig`, `LocalConfig`, `AppConfig`, `FileChange`, `DiffContext`, `SecurityFinding`, `SanitizationResult`, `CommitProposal`, `PRDescription`, `ExitCode`).
+- [x] **T1.4** Crear `src/quill/core/__init__.py` y `src/quill/core/config.py` (resolución `~/.config/quill/config.json` → `.quill.json` → `.quill.local.json` → `OPENROUTER_API_KEY`).
+- [x] **T1.5** Crear `src/quill/core/sanitizer.py` con reglas `SEC-001`–`SEC-012` + `SEC-FILE` y doble compuerta (Pre-LLM **antes** de truncar a `8,000` chars y Pre-commit).
+- [x] **T1.6** Crear `src/quill/core/validator.py` (ramas protegidas `main`/`master`/`develop`, regex estricta Conventional Commits, máx. 2 reintentos y fallback offline).
+- [x] **T1.7** Crear `src/quill/core/planner.py` (prioridad de `--check` sobre `--auto`, flujo interactivo, `-b [nombre]`, `--atomic`, `--body`, `--amend`, `--undo`, `--force-main`, `--pr`).
+- [x] **T1.8** Crear `tests/conftest.py` con fixtures reutilizables y utilidades de repositorios temporales.
+- [x] **T1.9** Crear `tests/unit/test_config.py` (precedencia de capas, JSON inválido, override gitignored y env var).
+- [x] **T1.10** Crear `tests/unit/test_sanitizer.py` (cobertura positiva/negativa de `SEC-001`–`SEC-012`, `SEC-FILE` y detección más allá del carácter `8,000`).
+- [x] **T1.11** Crear `tests/unit/test_validator.py` (regex estricta Conventional Commits, ramas protegidas y límite de 2 reintentos).
 
 ---
 
