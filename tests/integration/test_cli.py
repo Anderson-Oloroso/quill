@@ -17,6 +17,7 @@ from typer.testing import CliRunner
 from quill.adapters.git_client import CommandResult, _subprocess_runner
 from quill.cli.app import RuntimeDeps, app, configure_runtime_deps, normalize_cli_args
 from quill.cli.ui import QuillUI
+from quill.core.sanitizer import strip_terminal_escapes
 from quill.domain.models import ExitCode
 
 runner = CliRunner()
@@ -85,13 +86,14 @@ def _reset_deps() -> Iterator[None]:
 def test_help_and_version() -> None:
     help_res = runner.invoke(app, ["--help"])
     assert help_res.exit_code == 0
-    assert "--check" in help_res.output
-    assert "--quiet" in help_res.output
-    assert "--atomic" in help_res.output
+    clean_help = strip_terminal_escapes(help_res.output)
+    assert "--check" in clean_help
+    assert "--quiet" in clean_help
+    assert "--atomic" in clean_help
 
     ver_res = runner.invoke(app, ["--version"])
     assert ver_res.exit_code == 0
-    assert "quill 0.1.0" in ver_res.output
+    assert "quill 0.1.0" in strip_terminal_escapes(ver_res.output)
 
 
 def test_check_takes_precedence_over_auto_and_shows_dry_run_commands(tmp_path: Path) -> None:
