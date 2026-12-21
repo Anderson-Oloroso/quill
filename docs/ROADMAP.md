@@ -11,7 +11,7 @@ Plan incremental de desarrollo para **quill** (`quill` / `git quill`), alineado 
 | **Fase 0** | Bootstrap & Documentación | Completada | Limpieza previa, repo `quill`, empaquetado, 8 docs, remoto GitHub y respaldo |
 | **Fase 1** | Dominio & Core | Completada | Entidades, errores, configuración, escáner `SEC-*`, validador y planificador |
 | **Fase 2** | Adaptadores Externos | Completada | `git_client` (`shell=False`), `openrouter` (`httpx`), `clipboard` y tests con fakes |
-| **Fase 3** | CLI & UX | Planificada | Interfaz Typer/Rich/Questionary, todos los flags y pruebas de integración |
+| **Fase 3** | CLI & UX | Completada | Interfaz Typer/Rich/Questionary, todos los flags y pruebas de integración |
 | **Fase 4** | Pruebas, Calidad & Empaquetado Global | Planificada | Casos límite, `ruff`, `mypy`, `pytest`, instalación global y smoke test en `PATH` |
 
 ---
@@ -126,7 +126,7 @@ Encapsular todas las integraciones con el sistema operativo, Git, GitHub CLI, Op
 
 ## Fase 3 — CLI & UX
 
-**Estado:** Planificada.
+**Estado:** Completada (`ruff check .`, `mypy src/` strict y `133` tests en verde, 0 advertencias).
 
 ### Objetivo
 Construir la experiencia de usuario completa en terminal con **Typer**, **Rich** y **Questionary**, exponiendo los comandos duales `quill` y `git quill`.

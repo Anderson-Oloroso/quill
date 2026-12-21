@@ -53,12 +53,12 @@ Checklist granular de implementación sincronizado 1:1 con [ROADMAP.md](ROADMAP.
 
 ---
 
-## Fase 3 — CLI & UX *(Planificada)*
+## Fase 3 — CLI & UX *(Completada)*
 
-- [ ] **T3.1** Crear `src/quill/cli/__init__.py`.
-- [ ] **T3.2** Crear `src/quill/cli/ui.py` (tablas/paneles `rich`, `render_command` en formato `[dim]→ <cmd>[/dim]` y `[dim][dry-run] → <cmd>[/dim]` con `shlex.join` y `rich.markup.escape()`, prompts `questionary`, vista de hallazgos `SEC-*`, fallback offline interactivo y captura de `Ctrl+C` → `130`).
-- [ ] **T3.3** Crear `src/quill/cli/app.py` con función `run()` (entrypoints `quill` y `git-quill`), subcomandos `config` e `init`, todos los flags obligatorios (incluido `--quiet` / `-q` para ocultar traza; activo por defecto incluso en `--auto`) y mapeo exacto de `ExitCode` (`0`, `1`, `2`, `3`, `4`, `130`).
-- [ ] **T3.4** Crear `tests/integration/test_cli.py` cubriendo modo interactivo, modo aprendizaje por defecto, `--check` (`[dry-run] → ...`) sobre `--auto`, `--quiet`/`-q`, `-b [nombre]`, `-b --auto`, `--pr`, `--pr --open`, `--base`, `--atomic`, `--body`, `--amend`, `--undo`, `--force-main`, `config`, `init` y todos los códigos de salida.
+- [x] **T3.1** Crear `src/quill/cli/__init__.py`.
+- [x] **T3.2** Crear `src/quill/cli/ui.py` (tablas/paneles `rich`, `render_command` en formato `[dim]→ <cmd>[/dim]` y `[dim][dry-run] → <cmd>[/dim]` con `shlex.join` y `rich.markup.escape()`, prompts `questionary`, vista de hallazgos `SEC-*`, fallback offline interactivo y captura de `Ctrl+C` → `130`).
+- [x] **T3.3** Crear `src/quill/cli/app.py` con función `run()` (entrypoints `quill` y `git-quill`), subcomandos `config` e `init`, todos los flags obligatorios (incluido `--quiet` / `-q` para ocultar traza; activo por defecto incluso en `--auto`) y mapeo exacto de `ExitCode` (`0`, `1`, `2`, `3`, `4`, `130`).
+- [x] **T3.4** Crear `tests/integration/test_cli.py` cubriendo modo interactivo, modo aprendizaje por defecto, `--check` (`[dry-run] → ...`) sobre `--auto`, `--quiet`/`-q`, `-b [nombre]`, `-b --auto`, `--pr`, `--pr --open`, `--base`, `--atomic`, `--body`, `--amend`, `--undo`, `--force-main`, `config`, `init` y todos los códigos de salida.
 
 ---
 
