@@ -34,6 +34,12 @@ from quill.core.planner import (
     resolve_execution_plan,
     suggest_branch_name,
 )
+from quill.core.pr_template import (
+    PRTemplate,
+    discover_pr_templates,
+    extract_issue_numbers,
+    resolve_pr_template,
+)
 from quill.core.sanitizer import sanitize_for_llm, scan_pre_commit
 from quill.core.validator import (
     parse_commit_proposal,
@@ -275,6 +281,98 @@ def _run_undo_flow(git_client: GitClient, ui: QuillUI, *, dry_run: bool) -> None
     ui.show_success("Undid last local commit (changes kept staged).")
 
 
+def _generate_pr_desc(
+    ctx_safe: DiffContext,
+    config: AppConfig,
+    deps: RuntimeDeps,
+    ui: QuillUI,
+    *,
+    base_branch: str,
+    head_branch: str,
+    commits: Sequence[str],
+    diff_stat: str,
+    template: PRTemplate | None,
+    issue_numbers: Sequence[int],
+) -> PRDescription:
+    if config.has_api_key:
+        client = OpenRouterClient(config, transport=deps.http_transport)
+        try:
+            return client.generate_pr_description(
+                base_branch=base_branch,
+                head_branch=head_branch,
+                commits=commits,
+                diff_stat=diff_stat,
+                sanitized_diff=ctx_safe.truncated_diff,
+                template=template,
+                issue_numbers=issue_numbers,
+            )
+        except LLMError as exc:
+            ui.show_warning(f"OpenRouter unavailable ({exc.message}); using offline PR summary.")
+        finally:
+            client.close()
+    return build_offline_pr_description(
+        ctx_safe,
+        base_branch=base_branch,
+        head_branch=head_branch,
+        template=template,
+        issue_numbers=issue_numbers,
+    )
+
+
+def _review_pr_interactively(
+    pr_desc: PRDescription,
+    ctx_safe: DiffContext,
+    config: AppConfig,
+    deps: RuntimeDeps,
+    ui: QuillUI,
+    *,
+    base_branch: str,
+    head_branch: str,
+    commits: Sequence[str],
+    diff_stat: str,
+    template: PRTemplate | None,
+    issue_numbers: Sequence[int],
+) -> PRDescription:
+    current = pr_desc
+    while True:
+        ui.show_pr_description(current, copied=False)
+        action = ui.prompt_pr_action()
+        if action == "accept":
+            return current
+        if action == "cancel":
+            raise KeyboardInterrupt
+        if action == "regenerate":
+            current = _generate_pr_desc(
+                ctx_safe,
+                config,
+                deps,
+                ui,
+                base_branch=base_branch,
+                head_branch=head_branch,
+                commits=commits,
+                diff_stat=diff_stat,
+                template=template,
+                issue_numbers=issue_numbers,
+            )
+            continue
+        if action == "edit":
+            edited = ui.prompt_edit_pr_body(current.to_markdown())
+            if edited:
+                current = PRDescription(
+                    title=current.title,
+                    summary=current.summary,
+                    base_branch=current.base_branch,
+                    head_branch=current.head_branch,
+                    source=ProposalSource.USER_EDITED,
+                    changes=current.changes,
+                    testing=current.testing,
+                    breaking_changes=current.breaking_changes,
+                    type_of_change=current.type_of_change,
+                    rendered_body=edited,
+                    template_path=current.template_path,
+                )
+
+
 def _run_pr_flow(
     git_client: GitClient,
     config: AppConfig,
@@ -292,36 +390,51 @@ def _run_pr_flow(
             f"Base branch '{base_branch}' cannot be the same as current branch '{head_branch}'."
         )
 
+    repo_root = git_client.get_repo_root()
+    template: PRTemplate | None
+    if plan.template is not None:
+        template = resolve_pr_template(repo_root, template_name=plan.template)
+    else:
+        templates = discover_pr_templates(repo_root)
+        if len(templates) > 1 and not plan.auto and not plan.dry_run and ui.is_interactive:
+            template = ui.prompt_pr_template(templates)
+        else:
+            template = templates[0] if templates else None
+    if template is not None:
+        ui.show_info(f"Using PR template: {template.path}")
+
     commits = git_client.get_recent_commits(base_branch=base_branch)
     diff_stat = git_client.get_pr_diff_stat(base_branch)
+    issue_numbers = extract_issue_numbers(head_branch, commits)
     ctx = git_client.build_diff_context(base_branch=base_branch)
     ctx_safe = _enforce_pre_llm_gate(ctx, config, ui)
 
-    pr_desc: PRDescription
-    if config.has_api_key:
-        client = OpenRouterClient(config, transport=deps.http_transport)
-        try:
-            pr_desc = client.generate_pr_description(
-                base_branch=base_branch,
-                head_branch=head_branch,
-                commits=commits,
-                diff_stat=diff_stat,
-                sanitized_diff=ctx_safe.truncated_diff,
-            )
-        except LLMError as exc:
-            ui.show_warning(f"OpenRouter unavailable ({exc.message}); using offline PR summary.")
-            pr_desc = build_offline_pr_description(
-                ctx_safe,
-                base_branch=base_branch,
-                head_branch=head_branch,
-            )
-        finally:
-            client.close()
-    else:
-        pr_desc = build_offline_pr_description(
+    pr_desc = _generate_pr_desc(
+        ctx_safe,
+        config,
+        deps,
+        ui,
+        base_branch=base_branch,
+        head_branch=head_branch,
+        commits=commits,
+        diff_stat=diff_stat,
+        template=template,
+        issue_numbers=issue_numbers,
+    )
+
+    if not plan.auto and not plan.dry_run and ui.is_interactive:
+        pr_desc = _review_pr_interactively(
+            pr_desc,
             ctx_safe,
+            config,
+            deps,
+            ui,
             base_branch=base_branch,
             head_branch=head_branch,
+            commits=commits,
+            diff_stat=diff_stat,
+            template=template,
+            issue_numbers=issue_numbers,
         )
 
     markdown = pr_desc.to_markdown()
@@ -341,17 +454,35 @@ def _run_pr_flow(
                 head_branch=head_branch,
                 title=pr_desc.title,
                 body=markdown,
+                draft=plan.draft,
+                labels=plan.labels,
+                reviewers=plan.reviewers,
             )
         return
 
     copied = copy_to_clipboard(markdown, copy_fn=deps.copy_fn)
     pr_url: str | None = None
     if plan.open_pr:
+        if not git_client.is_head_pushed():
+            needs_upstream = git_client.get_upstream_branch() is None
+            should_push = plan.auto or (
+                ui.is_interactive
+                and ui.prompt_confirm_push(head_branch, set_upstream=needs_upstream)
+            )
+            if should_push:
+                git_client.push(
+                    branch=head_branch,
+                    set_upstream=needs_upstream,
+                    auto_fetch=config.auto_fetch_before_push,
+                )
         pr_url = git_client.create_pr(
             base_branch=base_branch,
             head_branch=head_branch,
             title=pr_desc.title,
             body=markdown,
+            draft=plan.draft,
+            labels=plan.labels,
+            reviewers=plan.reviewers,
         )
     ui.show_pr_description(pr_desc, copied=copied, pr_url=pr_url)
 
@@ -732,6 +863,22 @@ def main_callback(
         str | None,
         typer.Option("--base", help="Override base branch for --pr (e.g. develop)."),
     ] = None,
+    template: Annotated[
+        str | None,
+        typer.Option("--template", help="Select a PR template file (requires --pr)."),
+    ] = None,
+    draft: Annotated[
+        bool,
+        typer.Option("--draft", help="Open the Pull Request as a draft (requires --pr --open)."),
+    ] = False,
+    label: Annotated[
+        list[str] | None,
+        typer.Option("--label", help="Add label to PR (repeatable; requires --pr --open)."),
+    ] = None,
+    reviewer: Annotated[
+        list[str] | None,
+        typer.Option("--reviewer", help="Request PR reviewer (repeatable; requires --pr --open)."),
+    ] = None,
     atomic: Annotated[
         bool,
         typer.Option("--atomic", help="Split mixed changes into sequential atomic commits."),
@@ -782,6 +929,10 @@ def main_callback(
             pr=pr,
             open_pr=open_pr,
             base=base,
+            template=template,
+            draft=draft,
+            labels=tuple(label) if label else (),
+            reviewers=tuple(reviewer) if reviewer else (),
             atomic=atomic,
             body=body,
             amend=amend,

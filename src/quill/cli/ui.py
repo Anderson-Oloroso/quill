@@ -20,6 +20,7 @@ from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
+from quill.core.pr_template import PRTemplate
 from quill.core.sanitizer import strip_terminal_escapes
 from quill.core.validator import validate_branch_name, validate_commit_header
 from quill.domain.errors import ConfigError
@@ -63,6 +64,11 @@ class QuillUI:
         self.console: Console = console if console is not None else Console()
         self.err_console: Console = err_console if err_console is not None else Console(stderr=True)
         self.quiet = quiet
+
+    @property
+    def is_interactive(self) -> bool:
+        """Return True when stdout is attached to an interactive terminal."""
+        return self.console.is_terminal
 
     def render_command(self, argv: Sequence[str], dry_run: bool = False) -> None:
         """Display the exact Git/gh command in dim text (learning mode, ADR-008)."""
@@ -168,10 +174,12 @@ class QuillUI:
         pr_url: str | None = None,
     ) -> None:
         """Render generated Pull Request title, Markdown body, clipboard and URL status."""
+        subtitle = f"Template: {pr.template_path}" if pr.template_path else None
         self.console.print(
             Panel(
                 Markdown(strip_terminal_escapes(pr.to_markdown())),
                 title=_safe(f"PR: {pr.title} ({pr.head_branch} → {pr.base_branch})"),
+                subtitle=_safe(subtitle) if subtitle else None,
                 border_style="cyan",
             )
         )
@@ -279,6 +287,48 @@ class QuillUI:
         )
         answer = _require_answer(questionary.confirm(prompt, default=False).ask())
         return bool(answer)
+
+    def prompt_pr_template(self, templates: Sequence[PRTemplate]) -> PRTemplate:
+        """Prompt the user to choose among multiple PR templates."""
+        choice = _require_answer(
+            questionary.select(
+                "Multiple PR templates found. Select one:",
+                choices=[
+                    questionary.Choice(title=item.path, value=item.path) for item in templates
+                ],
+            ).ask()
+        )
+        selected_path = str(choice)
+        for item in templates:
+            if item.path == selected_path:
+                return item
+        return templates[0]
+
+    def prompt_pr_action(self) -> str:
+        """Ask whether to accept, edit, regenerate, or cancel a generated PR description."""
+        choice = _require_answer(
+            questionary.select(
+                "Pull Request action:",
+                choices=[
+                    questionary.Choice("Accept", value="accept"),
+                    questionary.Choice("Edit body", value="edit"),
+                    questionary.Choice("Regenerate", value="regenerate"),
+                    questionary.Choice("Cancel", value="cancel"),
+                ],
+            ).ask()
+        )
+        return str(choice)
+
+    def prompt_edit_pr_body(self, initial: str) -> str:
+        """Prompt the user to edit the generated PR Markdown body."""
+        edited = _require_answer(
+            questionary.text(
+                "Edit PR Markdown body:",
+                default=initial,
+                multiline=True,
+            ).ask()
+        )
+        return str(edited).strip()
 
     def prompt_offline_commit(self, default_proposal: CommitProposal) -> CommitProposal:
         """Guided offline Conventional Commits assistant."""
