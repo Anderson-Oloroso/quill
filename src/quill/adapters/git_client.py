@@ -465,7 +465,7 @@ class GitClient:
         return tuple(line.strip() for line in result.stdout.splitlines() if line.strip())
 
     def get_pr_diff_stat(self, base_branch: str) -> str:
-        """Return ``git diff --stat <base>..HEAD``."""
+        """Return ``git diff --stat <base>...HEAD`` (merge-base relative)."""
         safe_base = validate_branch_name(base_branch)
         result = self._run_git(
             [
@@ -474,12 +474,70 @@ class GitClient:
                 "--stat",
                 "--no-ext-diff",
                 "--no-textconv",
-                f"{safe_base}..HEAD",
+                f"{safe_base}...HEAD",
             ],
             check=False,
             emit=False,
         )
         return result.stdout if result.returncode == 0 else ""
+
+    def get_pr_files(self, base_branch: str) -> tuple[FileChange, ...]:
+        """Return files changed between merge-base of ``base_branch`` and ``HEAD``."""
+        safe_base = validate_branch_name(base_branch)
+        name_status = self._run_git(
+            [
+                "--no-pager",
+                "diff",
+                "--name-status",
+                "--no-ext-diff",
+                "--no-textconv",
+                f"{safe_base}...HEAD",
+            ],
+            check=False,
+            emit=False,
+        )
+        if name_status.returncode != 0 or not name_status.stdout.strip():
+            return ()
+
+        numstat = self._run_git(
+            [
+                "--no-pager",
+                "diff",
+                "--numstat",
+                "--no-ext-diff",
+                "--no-textconv",
+                f"{safe_base}...HEAD",
+            ],
+            check=False,
+            emit=False,
+        )
+        stats_map = _parse_numstat(numstat.stdout) if numstat.returncode == 0 else {}
+        changes: list[FileChange] = []
+        for line in name_status.stdout.splitlines():
+            parts = line.split("\t")
+            if len(parts) < 2:
+                continue
+            code = parts[0][0]
+            status = _map_status_char(code)
+            if status in {FileStatus.RENAMED, FileStatus.COPIED} and len(parts) >= 3:
+                original_path: str | None = _normalize_path(parts[1])
+                path = _normalize_path(parts[2])
+            else:
+                original_path = None
+                path = _normalize_path(parts[1])
+            adds, dels, is_bin = stats_map.get(path, (0, 0, False))
+            changes.append(
+                FileChange(
+                    path=path,
+                    status=status,
+                    area=ChangeArea.STAGED,
+                    original_path=original_path,
+                    is_binary=is_bin,
+                    additions=adds,
+                    deletions=dels,
+                )
+            )
+        return tuple(changes)
 
     def get_pr_diff(self, base_branch: str) -> str:
         """Return full ``git diff <base>...HEAD`` for Pre-LLM scanning and PR summary."""
@@ -501,7 +559,7 @@ class GitClient:
         repo_root = self.get_repo_root()
         branch, is_detached = self.get_current_branch()
         upstream = self.get_upstream_branch()
-        files = self.get_status()
+        files = self.get_pr_files(base_branch) if base_branch else self.get_status()
         raw_diff = (
             self.get_pr_diff(base_branch) if base_branch else self.get_diff(staged=staged_only)
         )
@@ -661,6 +719,9 @@ class GitClient:
         head_branch: str,
         title: str,
         body: str,
+        draft: bool = False,
+        labels: Sequence[str] = (),
+        reviewers: Sequence[str] = (),
     ) -> str:
         """Create a GitHub Pull Request using ``gh pr create --body-file -`` via stdin."""
         safe_base = self.check_branch_ref(base_branch)
@@ -670,8 +731,7 @@ class GitClient:
         if not clean_title:
             raise GitError("Pull Request title cannot be empty.")
 
-        display = [
-            "gh",
+        gh_args: list[str] = [
             "pr",
             "create",
             "--base",
@@ -683,24 +743,29 @@ class GitClient:
             "--body-file",
             "-",
         ]
+        if draft:
+            gh_args.append("--draft")
+        for label in labels:
+            clean_label = strip_terminal_escapes(label).replace("\n", "").replace("\r", "").strip()
+            if not clean_label or clean_label.startswith("-"):
+                raise GitError(f"Invalid PR label value: {label!r}")
+            gh_args.extend(["--label", clean_label])
+        for reviewer in reviewers:
+            clean_rev = (
+                strip_terminal_escapes(reviewer).replace("\n", "").replace("\r", "").strip()
+            )
+            if not clean_rev or clean_rev.startswith("-"):
+                raise GitError(f"Invalid PR reviewer value: {reviewer!r}")
+            gh_args.extend(["--reviewer", clean_rev])
+
+        display = ["gh", *gh_args]
         if self.dry_run:
             self.emit_planned(display)
             return ""
 
         result = self._run_tool(
             "gh",
-            [
-                "pr",
-                "create",
-                "--base",
-                safe_base,
-                "--head",
-                safe_head,
-                "--title",
-                clean_title,
-                "--body-file",
-                "-",
-            ],
+            gh_args,
             stdin=body,
             timeout=self.remote_timeout_s,
             display_argv=display,
